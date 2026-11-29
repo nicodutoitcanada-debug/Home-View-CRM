@@ -135,3 +135,22 @@ Files:
 - CRM Email drafts screen: visual preview of the footer in a sandboxed iframe; admins can also open it from Team & settings.
 
 **Safety / activation blocker:** The footer is prepared, but not yet automatically added to sent mail (because the CRM has NO email-sending endpoint and remains in DRAFT MODE). When the authenticated server-side sending workflow is implemented, append this company footer there regardless of draft contents, and ensure outgoing HTML and plain-text versions both include the required company identifiers/contact information. This should never be editable or removable by individual sales reps. The mailto unsubscribe action is a valid *request channel*, but does not automatically update suppression lists. **Do not enable campaign sending until unsubscribes and negative-consent records are centrally recorded, actively enforced before sends, and any required provider unsubscribe link and consent evidence are handled.** For now any replies requesting unsubscribe must be honoured manually. The Brevo key currently only authorizes Email campaigns and Contacts, not transactional sending.
+
+## Secure Brevo sales sending setup (November 29, 2026)
+
+**Status:** Implemented and awaiting first real internal send from the authenticated CRM. Brevo read-only API connectivity already verified in the CRM. Do not claim delivery until a test is received in the sales mailbox.
+
+- Backend: `supabase/functions/crm-sales-email/index.ts` deployed with `verify_jwt: true`. `sales-footer.html` is bundled into the server function and automatically appended, with Brevo's `{{ unsubscribe }}` link.
+- Sending uses the **marketing campaign API**, not the transactional email endpoint (restricted API key supports Email campaigns and Contacts).
+- Authentication requires a real Supabase session, membership, and for real sends either the draft author or an admin.
+- Each real recipient MUST have `customer_request` or `express_consent` with a concrete `basis_note` (at least 18 characters). Do not use the tool for unsolicited cold follow-up or for unverified implied consent.
+- A unique Brevo list and campaign are generated **per message** to avoid accidentally emailing other contacts. A Brevo contact flagged `emailBlacklisted` is blocked.
+- Before sending, the server checks an immutable `public.email_opt_outs` table (SQL in `supabase/email-opt-outs.sql`) plus Brevo's own suppression status. CRM users can record an unsubscribe via Email drafts.
+- Only up to 10 real sends per author per rolling 24 hours, with a server-enforced draft state transition to mitigate duplicate sends.
+- Admins can click **Test to sales@** for a saved draft; the test always overrides the recipient to `sales@homeviewsolutions.com` and never sends to the lead.
+- An internal test draft titled **Home View CRM — sales email test** was added for this purpose, preserving all previous customer data.
+- Email replies go to sales@. Marie can review in Outlook. Unsubscribe-by-reply requests MUST be promptly entered in the CRM. Brevo handles its own unsubscribe link/blocklist. The email sender checks both.
+- The function submits to Brevo; the CRM's `sent` status means *submitted to provider*, not guaranteed inbox delivery. Brevo's sending approval and daily caps still apply.
+- Keep sender key private in Supabase secrets. Never place it in the browser, GitHub, or email messages.
+
+**Pre-launch test:** Sign into Home View CRM as admin → Email drafts → locate internal test draft → **Test to sales@** → confirm the message arrives in sales@ Outlook inbox, contains the full Sales Team signature and a working unsubscribe link. Test provider approval; if Brevo rejects, inspect error and correct it without resending to real contacts. Only once internal test is confirmed, permit actual approved sales follow-ups. 
