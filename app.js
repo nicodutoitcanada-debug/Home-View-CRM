@@ -281,7 +281,7 @@ function renderDetail(){
  return h;
 }
 function salesFooterPreview(){
- return '<section class="panel" style="margin-top:18px"><div class="panel-head"><div><div class="panel-title">Sales Team email footer</div><div class="panel-kicker">Prepared from Marie’s branded signature · for all CRM sales emails</div></div><a class="text-action" href="email/sales-footer.html" rel="noopener noreferrer" target="_blank">Open preview</a></div><div class="panel-body"><p class="hint">The approved SALES TEAM / Sales Advisor footer, company address, and sales email are shown below. This is a preview only. When sending is enabled, the server must attach this locked footer automatically and prevent emails to unsubscribed recipients.</p><iframe class="sales-footer-preview" src="email/sales-footer.html?v=20261129" title="Home View Solutions Sales Team email signature preview" loading="lazy" sandbox=""></iframe></div></section>';
+ return '<section class="panel" style="margin-top:18px"><div class="panel-head"><div><div class="panel-title">Sales Team email footer</div><div class="panel-kicker">Prepared from Marie’s branded signature · for all CRM sales emails</div></div><a class="text-action" href="email/sales-footer.html?v=20261129-outlook-style" rel="noopener noreferrer" target="_blank">Open preview</a></div><div class="panel-body"><p class="hint">The approved SALES TEAM / Sales Advisor footer, company address, and sales email are shown below. This is a preview only. When sending is enabled, the server must attach this locked footer automatically and prevent emails to unsubscribed recipients.</p><iframe class="sales-footer-preview" src="email/sales-footer.html?v=20261129-outlook-style" title="Home View Solutions Sales Team email signature preview" loading="lazy" sandbox=""></iframe></div></section>';
 }
 function renderEmails(){
  var h='<div class="banner"><div><strong>DRAFT MODE — NO EMAILS WILL BE SENT.</strong> The sales sender is verified in Brevo. Administrators can check the secure connection in Team & settings. Sending will remain off until the company footer, unsubscribe process and permissions are ready.</div></div>';
@@ -499,7 +499,7 @@ function renderSettings(){
   h+='<button type="button" class="secondary-btn" style="margin-top:14px" data-action="checkBrevo" '+(app.brevoChecking?'disabled':'')+'>'+(app.brevoChecking?'Checking connection…':'Check Brevo connection')+'</button>';
   if(app.brevoCheck)h+='<div class="hint" role="status" style="margin-top:10px;font-weight:650;color:'+(app.brevoCheck.ok?'#176a47':'#a43f38')+'">'+encode(app.brevoCheck.message)+'</div>';
   h+='<p class="hint" style="margin-top:14px"><strong>Sales Team signature prepared.</strong> Uses the existing Home View graphics, Sales Advisor title, sales email and approved Edmonton postal address. Sending remains off until unsubscribe/suppression handling and sales-follow-up permissions are implemented.</p>';
-  h+='<a class="text-action" href="email/sales-footer.html" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:9px">Preview the Sales Team footer</a>';
+  h+='<a class="text-action" href="email/sales-footer.html?v=20261129-outlook-style" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:9px">Preview the Sales Team footer</a>';
   h+='</div></section>';
  }
  var alertSwitches=[
