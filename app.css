@@ -239,3 +239,28 @@ body{
 .sales-footer-preview{height:380px}
 @media(max-width:700px){.sales-footer-preview{height:395px}}
 @media(max-width:400px){.sales-footer-preview{height:410px}}
+
+/* 2026-11-29 iOS sidebar viewport / account footer correction.
+   100vh can extend below Safari's visible browser chrome; dynamic viewport
+   sizing and a generous safe-area inset keep the user's name accessible. */
+@media (max-width:700px) {
+  #sidebar.sidebar {
+    box-sizing:border-box;
+    height:100vh;            /* older iOS fallback */
+    height:100dvh;
+    max-height:100dvh;
+    min-height:0;
+    padding-bottom:calc(46px + env(safe-area-inset-bottom, 0px));
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;
+  }
+  #sidebar .sidebar-bottom {
+    flex-shrink:0;
+    margin-top:auto;
+    padding-bottom:12px;
+  }
+  #sidebar .nav,
+  #sidebar .brand,
+  #sidebar .sidebar-label { flex-shrink:0; }
+}
