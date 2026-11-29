@@ -586,8 +586,13 @@ function openModal(kind,record,parent){
       ["implied_consent","Implied consent"],
       ["b2b_exemption","Potential B2B exemption — verify"]
     ],r.legal_basis||"review_required",true)+
-    area("basis_note","Notes on permission or relationship (optional)",r.basis_note||"")+
-    '<div class="hint" style="grid-column:1/-1">Only saves a draft. Nothing will be sent. Before sending sales emails, verify applicable Canadian anti-spam requirements and your email provider\'s rules.</div>';
+    area("basis_note","When/how did this person specifically agree to receive the email?",r.basis_note||"")+
+    '<div class="hint" style="grid-column:1/-1">Save a draft first. Sending requires a specific email request or express consent, with the date and how they agreed recorded in this note. Unsubscribed recipients are blocked.</div>';
+ }else if(kind==="unsubscribe"){
+  title="Record unsubscribe request";
+  body=input("email","Customer email address",r.email,"email",true,true)+
+    area("reason","Reason or note","Customer requested unsubscribe")+
+    '<div class="hint" style="grid-column:1/-1">This permanently adds the address to the protected do-not-email list. Existing customer notes stay unchanged.</div>';
  }else if(kind==="invite"){
   title="Invite teammate";body=input("email","Teammate's email",r.email,"email",true,true)+
   '<div class="hint" style="grid-column:1/-1">This grants access after that person signs up with the exact same verified email. No email message will be sent automatically.</div>';
@@ -655,6 +660,15 @@ async function saveModal(event){
    d.updated_at=new Date().toISOString();
    if(!m.id){d.created_by=app.preview?"marie":app.user.id;d.status="draft";}
    await saveRow("email_messages",d,m.id);
+  }else if(kind==="unsubscribe"){
+   if(app.preview)throw new Error("Sign in to your CRM first.");
+   var unsub=(d.email||"").trim().toLowerCase();
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(unsub))throw new Error("Enter a valid email address.");
+   var stopped=await app.client.from("email_opt_outs").insert({
+    workspace_id:app.workspace.id,email:unsub,
+    reason:(d.reason||"Customer requested unsubscribe").trim().slice(0,600),created_by:app.user.id
+   });
+   if(stopped.error){if(stopped.error.code==="23505")throw new Error("Address already unsubscribed.");throw stopped.error;}
   }else if(kind==="invite"){
    if(app.preview)throw new Error("Connect Supabase to invite teammates.");
    if(app.role!=="admin")throw new Error("Only a workspace admin can invite new members.");
