@@ -233,3 +233,9 @@ body{
 @media(max-width:400px){
  .sales-footer-preview{height:350px;}
 }
+
+/* The original Outlook-style signature includes a large rounded black header,
+   physical address and unsubscribe instructions. Allow full-height preview. */
+.sales-footer-preview{height:380px}
+@media(max-width:700px){.sales-footer-preview{height:395px}}
+@media(max-width:400px){.sales-footer-preview{height:410px}}
