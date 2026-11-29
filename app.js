@@ -730,7 +730,6 @@ async function sendSalesEmail(emailId){
  finally{app.emailSendingId=null;if(app.view==="emails")render();}
 }
 function delegateClick(e){
- if(test){sendSalesEmail(test.dataset.sendTest,"test");return;}
  var approved=e.target.closest("[data-send-approved]");
  if(approved){sendSalesEmail(approved.dataset.sendApproved);return;}
  var nav=e.target.closest("[data-nav]");if(nav){go(nav.dataset.nav);return;}
