@@ -750,7 +750,34 @@ async function signout(){
   if(app.alertChannel){app.client.removeChannel(app.alertChannel);app.alertChannel=null;}
   await app.client.auth.signOut();
  }app.user=null;app.member=null;app.workspace=null;app.role="";demo();render();showAuth("signin");}
+async function sendSalesEmail(emailId,action){
+ if(app.preview||!app.client||app.emailSendingId)return;
+ var draft=app.email_messages.find(function(m){return String(m.id)===String(emailId);});
+ if(!draft||draft.status!=="draft")return notify("This email is no longer an unsent draft.",true);
+ var recipient=action==="test"?"sales@homeviewsolutions.com":draft.to_email;
+ var question=action==="test"?
+    "Send an internal test to sales@homeviewsolutions.com? No customer will be contacted.":
+    "Send this sales follow-up to "+recipient+"? Make sure this person specifically agreed to receive it. This cannot be undone.";
+ if(!window.confirm(question))return;
+ app.emailSendingId=emailId;render();
+ try{
+  var res=await app.client.functions.invoke("crm-sales-email",{body:{action:action,email_id:emailId}});
+  if(res.error){
+   var detail=res.error.message||"Unable to submit email.";
+   if(res.error.context){try{var extra=await res.error.context.json();if(extra&&extra.message)detail=extra.message;}catch(e){}}
+   throw new Error(detail);
+  }
+  if(!res.data||!res.data.ok)throw new Error(res.data&&res.data.message||"Brevo did not confirm the request.");
+  notify(res.data.message+" Campaign #"+res.data.campaign_id+".");
+  await refresh();
+ }catch(e){notify(e.message||"Email send failed.",true);await refresh().catch(function(){});}
+ finally{app.emailSendingId=null;if(app.view==="emails")render();}
+}
 function delegateClick(e){
+ var test=e.target.closest("[data-send-test]");
+ if(test){sendSalesEmail(test.dataset.sendTest,"test");return;}
+ var approved=e.target.closest("[data-send-approved]");
+ if(approved){sendSalesEmail(approved.dataset.sendApproved,"send");return;}
  var nav=e.target.closest("[data-nav]");if(nav){go(nav.dataset.nav);return;}
  var act=e.target.closest("[data-action]");
  if(act){
