@@ -117,3 +117,21 @@ The `sales@homeviewsolutions.com` sender and `homeviewsolutions.com` domain were
 - Existing CRM customer records, descriptions, tasks, contacts, authentication and RLS are unchanged.
 
 Testing: sign into CRM as an administrator, open Team & settings, click **Check Brevo connection**, and verify the result. A live signed-in browser test is required to confirm the Edge Function call; the function's deployment alone is not proof the Brevo key works.
+
+## Sales Team signature — November 29, 2026
+
+Approved sales-team identity based on Marie's previously used Outlook footer:
+- Display name: **SALES TEAM**
+- Role (red accent): **Sales Advisor**
+- Reply/sales email: **sales@homeviewsolutions.com**
+- Website **www.homeviewsolutions.com**
+- Existing business phone **(825) 963-4410**
+- Approved public business address **4787 Kinney Rd SW, Edmonton, AB T6W 4K1, Canada**
+- Keep the existing branded image assets in `https://nicodutoitcanada-debug.github.io/footer/assets/`.
+
+Files:
+- `email/sales-footer.html`: email-compatible inline-styled HTML fragment with the approved company details and a mailto unsubscribe-request link.
+- `email/sales-footer.txt`: text/plain alternative.
+- CRM Email drafts screen: visual preview of the footer in a sandboxed iframe; admins can also open it from Team & settings.
+
+**Safety / activation blocker:** The footer is prepared, but not yet automatically added to sent mail (because the CRM has NO email-sending endpoint and remains in DRAFT MODE). When the authenticated server-side sending workflow is implemented, append this company footer there regardless of draft contents, and ensure outgoing HTML and plain-text versions both include the required company identifiers/contact information. This should never be editable or removable by individual sales reps. The mailto unsubscribe action is a valid *request channel*, but does not automatically update suppression lists. **Do not enable campaign sending until unsubscribes and negative-consent records are centrally recorded, actively enforced before sends, and any required provider unsubscribe link and consent evidence are handled.** For now any replies requesting unsubscribe must be honoured manually. The Brevo key currently only authorizes Email campaigns and Contacts, not transactional sending.

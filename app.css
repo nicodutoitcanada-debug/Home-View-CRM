@@ -212,3 +212,24 @@ body{
   stroke-linecap:round;
   stroke-linejoin:round;
 }
+
+/* Email signature preview stays within the CRM on iPhone.
+   Display only — actual emails must append the locked footer server-side. */
+.sales-footer-preview{
+  display:block;
+  box-sizing:border-box;
+  width:100%;
+  max-width:680px;
+  height:255px;
+  border:1px solid #e6e8ec;
+  border-radius:10px;
+  background:#ffffff;
+  overflow:hidden;
+  margin-top:14px;
+}
+@media(max-width:700px){
+ .sales-footer-preview{height:310px;max-width:100%;}
+}
+@media(max-width:400px){
+ .sales-footer-preview{height:350px;}
+}
