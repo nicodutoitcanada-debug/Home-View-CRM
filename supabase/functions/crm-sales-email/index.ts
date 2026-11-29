@@ -135,10 +135,15 @@ Deno.serve(async req => {
  if(!m.subject?.trim()||!m.body?.trim())return reply(400,{ok:false,message:"Email subject or body is missing."},origin);
  let to=String(m.to_email).trim().toLowerCase();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)||to.length>320)return reply(400,{ok:false,message:"Recipient address is invalid."},origin);
- if(input.action==="send"){
-   if(!["express_consent","customer_request"].includes(m.legal_basis)||String(m.basis_note||"").trim().length<18)
-     return reply(409,{ok:false,message:"To send, record the customer's specific email request or express consent, including when and how it was given."},origin);
- }
+ // Self-addressed internal emails are allowed for a verified, signed-in
+ // workspace member. Do not require fictitious customer permission for these.
+ // This equality is checked against verified Supabase Auth, not client input.
+ const authEmail=String(verification.data.user.email||"").trim().toLowerCase();
+ const sendingToSelf=Boolean(verification.data.user.email_confirmed_at)&&to===authEmail;
+ if(!sendingToSelf &&
+    (!["express_consent","customer_request"].includes(m.legal_basis)||
+      String(m.basis_note||"").trim().length<18))
+   return reply(409,{ok:false,message:"For customer emails, record their specific request or express consent and when/how it was given. Sending to your own verified CRM address does not require customer permission."},origin);
  const blocked=await adminClient.from("email_opt_outs").select("email").eq("workspace_id",m.workspace_id).eq("email",to).maybeSingle();
  if(blocked.error)return reply(503,{ok:false,message:"Could not check the CRM unsubscribe list. Nothing sent."},origin);
  if(blocked.data)return reply(409,{ok:false,message:"This recipient has unsubscribed. Nothing sent."},origin);
