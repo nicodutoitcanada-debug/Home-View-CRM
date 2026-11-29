@@ -283,6 +283,24 @@ function renderDetail(){
  h+='<section class="panel" style="margin-top:18px"><div class="panel-head"><div class="panel-title">Next steps</div><button class="text-action" data-modal="task" data-parent="'+encode(c.id)+'">+ Add task</button></div><div class="panel-body">'+(tasks.length?tasks.map(taskRow).join(""):'<div class="empty">No follow-ups assigned yet.</div>')+'</div></section></div></div>';
  return h;
 }
+function emailSendEligibility(m){
+ // A team member may send an ordinary message to their own signed-in,
+ // confirmed CRM address without pretending it is customer consent.
+ // The server independently validates that the address is truly theirs.
+ var recipient=String(m.to_email||"").trim().toLowerCase();
+ var own=!!(app.user&&app.user.email&&recipient===String(app.user.email).trim().toLowerCase());
+ var documented=(m.legal_basis==="customer_request"||m.legal_basis==="express_consent")&&String(m.basis_note||"").trim().length>=18;
+ if(app.preview||!app.user)return {allowed:false,reason:"Sign in to send emails.",own:own};
+ if(m.status!=="draft")return {allowed:false,reason:"Already submitted or no longer a draft.",own:own};
+ if(m.created_by!==app.user.id&&app.role!=="admin")return {allowed:false,reason:"Only the draft author or an administrator can send.",own:own};
+ if(app.suppressionError)return {allowed:false,reason:"Unsubscribe protection is unavailable. Try again later.",own:own};
+ if(app.optOuts.some(function(x){return x.email===recipient;}))return {allowed:false,reason:"This recipient has unsubscribed.",own:own};
+ if(own)return {allowed:true,reason:"Sending to your own signed-in email address.",own:true};
+ if(!["customer_request","express_consent"].includes(m.legal_basis))
+   return {allowed:false,reason:"Choose Customer requested follow-up or Express consent under Edit draft. Other permission types are saved for review but do not authorize sending.",own:false};
+ if(!documented)return {allowed:false,reason:"Under Edit draft, write when and how the recipient agreed to receive this email (at least 18 characters).",own:false};
+ return {allowed:true,reason:"Recipient permission recorded.",own:false};
+}
 function renderEmails(){
  var h='';
  if(app.emailFeatureError&&!app.preview)h+='<div class="banner"><div>Draft storage problem: '+encode(app.emailFeatureError)+'</div></div>';
@@ -291,15 +309,18 @@ function renderEmails(){
  h+=app.email_messages.length?app.email_messages.map(function(m){
   var by=memberName(m.created_by),draft=m.status==="draft",canEdit=draft&&(app.preview||app.user&&app.user.id===m.created_by);
   var optedOut=app.optOuts.some(function(o){return o.email===String(m.to_email||"").toLowerCase();});
-  var approved=(m.legal_basis==="customer_request"||m.legal_basis==="express_consent")&&String(m.basis_note||"").trim().length>=18;
-  var canSend=!app.preview&&draft&&!optedOut&&!app.suppressionError&&approved&&(canEdit||app.role==="admin");
+  var eligibility=emailSendEligibility(m);
+  var canSend=eligibility.allowed;
   var pending=app.emailSendingId===m.id;
   var buttons='<div class="email-draft-actions" style="display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end">';
   if(canEdit)buttons+='<button type="button" class="secondary-btn" data-edit-email="'+encode(m.id)+'">Edit draft</button>';
-  if(canSend)buttons+='<button type="button" class="primary-btn" data-send-approved="'+encode(m.id)+'" '+(pending?'disabled':'')+'>Send approved email</button>';
+  if(draft&&!app.preview&&(canEdit||app.role==="admin")){
+    if(canSend)buttons+='<button type="button" class="primary-btn" data-send-approved="'+encode(m.id)+'" '+(pending?'disabled':'')+'>Send email</button>';
+    else buttons+='<button type="button" class="primary-btn" disabled title="'+encode(eligibility.reason)+'">Send email</button>';
+  }
   buttons+='</div>';
   return '<div class="email-row"><div class="email-row-main"><div class="task-title">'+encode(m.subject)+'</div><div class="task-due">To: '+encode(m.to_email)+' · '+encode(companyName(m.company_id))+' · '+encode(by)+'</div><div class="email-preview">'+encode((m.body||"").slice(0,180))+'</div><div class="task-due">'+encode(String(m.status||"draft").toUpperCase())+' · '+encode(fmtDate(m.created_at))+'</div>'+
-    (optedOut?'<div class="hint" style="color:#ad392b;font-weight:700">Recipient unsubscribed — sending blocked</div>':draft&&!approved?'<div class="hint">Edit draft: record who requested the email, when and how, before sending.</div>':'')+'</div>'+buttons+'</div>';
+    (draft&&!canSend?'<div class="hint" style="margin-top:6px;color:#a43b2a;font-weight:600">'+encode(eligibility.reason)+'</div>':draft&&eligibility.own?'<div class="hint" style="margin-top:6px">Your own CRM email — safe for an internal check.</div>':'')+'</div>'+buttons+'</div>';
  }).join(""):'<div class="empty">No email drafts yet. Click Compose to create the first one.</div>';
  h+='</div></section>';
  h+='<section class="panel" style="margin-top:18px"><div class="panel-head"><div><div class="panel-title">Unsubscribed recipients</div><div class="panel-kicker">Block future emails when someone opts out</div></div><button type="button" class="text-action" data-modal="unsubscribe">+ Record unsubscribe</button></div><div class="panel-body">';
@@ -537,16 +558,16 @@ function openModal(kind,record,parent){
   body=input("to_email","Customer email",r.to_email||(suggested?suggested.email:""),"email",true,true)+
     input("subject","Subject",r.subject,"text",true,true,'maxlength="250"')+
     select("company_id","Related company",companyOptions(),r.company_id||cid,true)+
-    area("body","Message (draft only)",r.body)+
+    area("body","Message",r.body)+
     select("legal_basis","Email permission / exemption to review",[
-      ["review_required","Not yet checked"],
-      ["customer_request","Customer requested follow-up"],
+      ["review_required","Not checked — save only"],
+      ["customer_request","Customer requested this email"],
       ["express_consent","Express consent"],
-      ["implied_consent","Implied consent"],
-      ["b2b_exemption","Potential B2B exemption — verify"]
+      ["implied_consent","Implied consent — review only"],
+      ["b2b_exemption","Possible B2B exemption — review only"]
     ],r.legal_basis||"review_required",true)+
-    area("basis_note","When/how did this person specifically agree to receive the email?",r.basis_note||"")+
-    '<div class="hint" style="grid-column:1/-1">Save a draft first. Sending requires a specific email request or express consent, with the date and how they agreed recorded in this note. Unsubscribed recipients are blocked.</div>';
+    area("basis_note","For customer emails: when/how did they give permission?",r.basis_note||"")+
+    '<div class="hint" style="grid-column:1/-1">Emails to your own signed-in CRM address can be sent without a customer-permission note. For customers, select Customer requested this email or Express consent, and record when/how permission was given. Save the draft, then tap Send email.</div>';
  }else if(kind==="unsubscribe"){
   title="Record unsubscribe request";
   body=input("email","Customer email address",r.email,"email",true,true)+
