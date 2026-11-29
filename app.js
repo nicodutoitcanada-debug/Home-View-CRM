@@ -186,7 +186,7 @@ function go(view){
 }
 function openCompany(id){if(!company(id))return;app.selectedCompany=id;app.view="detail";render();window.scrollTo(0,0);}
 function navTitle(){
- var titles={dashboard:["Dashboard","An overview of your builder relationships."],companies:["Companies","Every prospect, contact and conversation in one place."],pipeline:["Sales pipeline","Move relationships forward, one step at a time."],tasks:["Follow-ups & tasks","Know exactly who needs to do what next."],emails:["Email drafts","Prepare sales messages together. Sending is not connected yet."],alerts:["Notifications","Updates and sales activity for your account."],settings:["Team & settings","Your shared CRM workspace."],detail:["Company details","Contacts, notes and follow-ups for this builder."]};
+ var titles={dashboard:["Dashboard","An overview of your builder relationships."],companies:["Companies","Every prospect, contact and conversation in one place."],pipeline:["Sales pipeline","Move relationships forward, one step at a time."],tasks:["Follow-ups & tasks","Know exactly who needs to do what next."],emails:["Email drafts","Write and test sales follow-ups. Confirm the internal test before emailing customers."],alerts:["Notifications","Updates and sales activity for your account."],settings:["Team & settings","Your shared CRM workspace."],detail:["Company details","Contacts, notes and follow-ups for this builder."]};
  return titles[app.view]||titles.dashboard;
 }
 function notice(){
