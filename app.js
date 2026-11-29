@@ -15,7 +15,7 @@ var STAGES=[
 ];
 var priorities=["hot","warm","cold"];
 var app={preview:true,user:null,client:null,workspace:null,member:null,role:"",view:new URLSearchParams(window.location.search).has("alerts")?"alerts":"dashboard",selectedCompany:null,
-  companies:[],contacts:[],activities:[],tasks:[],email_messages:[],emailFeatureError:null,members:[],invites:[],search:"",filter:"all",taskFilter:"open",
+  companies:[],contacts:[],activities:[],tasks:[],email_messages:[],emailFeatureError:null,optOuts:[],suppressionError:null,emailSendingId:null,members:[],invites:[],search:"",filter:"all",taskFilter:"open",
   modal:null,busy:false,channel:null,alertChannel:null,alerts:[],alertSettings:null,alertError:null,settingsError:null,phonePushEnabled:false,brevoChecking:false,brevoCheck:null,recoveryMode:false};
 var el=function(id){return document.getElementById(id);};
 var encode=function(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");};
