@@ -280,6 +280,9 @@ function renderDetail(){
  h+='<section class="panel" style="margin-top:18px"><div class="panel-head"><div class="panel-title">Next steps</div><button class="text-action" data-modal="task" data-parent="'+encode(c.id)+'">+ Add task</button></div><div class="panel-body">'+(tasks.length?tasks.map(taskRow).join(""):'<div class="empty">No follow-ups assigned yet.</div>')+'</div></section></div></div>';
  return h;
 }
+function salesFooterPreview(){
+ return '<section class="panel" style="margin-top:18px"><div class="panel-head"><div><div class="panel-title">Sales Team email footer</div><div class="panel-kicker">Prepared from Marie’s branded signature · for all CRM sales emails</div></div><a class="text-action" href="email/sales-footer.html" rel="noopener noreferrer" target="_blank">Open preview</a></div><div class="panel-body"><p class="hint">The approved SALES TEAM / Sales Advisor footer, company address, and sales email are shown below. This is a preview only. When sending is enabled, the server must attach this locked footer automatically and prevent emails to unsubscribed recipients.</p><iframe class="sales-footer-preview" src="email/sales-footer.html?v=20261129" title="Home View Solutions Sales Team email signature preview" loading="lazy" sandbox=""></iframe></div></section>';
+}
 function renderEmails(){
  var h='<div class="banner"><div><strong>DRAFT MODE — NO EMAILS WILL BE SENT.</strong> The sales sender is verified in Brevo. Administrators can check the secure connection in Team & settings. Sending will remain off until the company footer, unsubscribe process and permissions are ready.</div></div>';
  if(app.emailFeatureError&&!app.preview){
@@ -291,6 +294,7 @@ function renderEmails(){
   return '<div class="email-row"><div class="email-row-main"><div class="task-title">'+encode(m.subject)+'</div><div class="task-due">To: '+encode(m.to_email)+' · '+encode(companyName(m.company_id))+' · '+encode(by)+'</div><div class="email-preview">'+encode((m.body||"").slice(0,180))+'</div><div class="task-due">'+encode(String(m.status||"draft").toUpperCase())+' · '+encode(fmtDate(m.created_at))+'</div></div>'+(canEdit?'<button type="button" class="secondary-btn" data-edit-email="'+encode(m.id)+'">Edit draft</button>':"")+'</div>';
  }).join(""):'<div class="empty">No email drafts yet. Click Compose to create your first one.</div>';
  h+='</div></section>';
+ h+=salesFooterPreview();
  h+='<p class="hint" style="margin-top:15px">This is not an Outlook inbox. Marie’s personal mailbox stays private. Customer replies and outgoing sending require a later setup step.</p>';
  return h;
 }
@@ -494,7 +498,8 @@ function renderSettings(){
   h+='<div class="hint"><strong>Email sending is OFF.</strong> The sales address and domain are verified in Brevo. This button safely checks that Supabase can access your Brevo account without sending an email.</div>';
   h+='<button type="button" class="secondary-btn" style="margin-top:14px" data-action="checkBrevo" '+(app.brevoChecking?'disabled':'')+'>'+(app.brevoChecking?'Checking connection…':'Check Brevo connection')+'</button>';
   if(app.brevoCheck)h+='<div class="hint" role="status" style="margin-top:10px;font-weight:650;color:'+(app.brevoCheck.ok?'#176a47':'#a43f38')+'">'+encode(app.brevoCheck.message)+'</div>';
-  h+='<p class="hint" style="margin-top:14px">Before turning on sending, we still need Marie’s approved HTML footer, the business postal address, unsubscribe handling and an approved sales-follow-up workflow. Your CRM notes and client records will not be changed.</p>';
+  h+='<p class="hint" style="margin-top:14px"><strong>Sales Team signature prepared.</strong> Uses the existing Home View graphics, Sales Advisor title, sales email and approved Edmonton postal address. Sending remains off until unsubscribe/suppression handling and sales-follow-up permissions are implemented.</p>';
+  h+='<a class="text-action" href="email/sales-footer.html" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:9px">Preview the Sales Team footer</a>';
   h+='</div></section>';
  }
  var alertSwitches=[
