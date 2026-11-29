@@ -145,9 +145,12 @@ async function refresh(){
    var mail=await app.client.from("email_messages").select("*").eq("workspace_id",wid).order("created_at",{ascending:false}).limit(200);
    app.emailFeatureError=mail.error?mail.error.message:null;
    app.email_messages=mail.data||[];
+   var suppress=await app.client.from("email_opt_outs").select("email,reason,created_at").eq("workspace_id",wid).order("created_at",{ascending:false}).limit(300);
+   app.suppressionError=suppress.error?suppress.error.message:null;
+   app.optOuts=suppress.data||[];
   }catch(error){
    app.emailFeatureError=error.message||"Unable to load email drafts.";
-   app.email_messages=[];
+   app.email_messages=[];app.suppressionError=error.message||"Unable to check unsubscribed recipients.";app.optOuts=[];
   }
  }
  render();
@@ -284,18 +287,30 @@ function salesFooterPreview(){
  return '<section class="panel" style="margin-top:18px"><div class="panel-head"><div><div class="panel-title">Sales Team email footer</div><div class="panel-kicker">Prepared from Marie’s branded signature · for all CRM sales emails</div></div><a class="text-action" href="email/sales-footer.html?v=20261129-outlook-style" rel="noopener noreferrer" target="_blank">Open preview</a></div><div class="panel-body"><p class="hint">The approved SALES TEAM / Sales Advisor footer, company address, and sales email are shown below. This is a preview only. When sending is enabled, the server must attach this locked footer automatically and prevent emails to unsubscribed recipients.</p><iframe class="sales-footer-preview" src="email/sales-footer.html?v=20261129-outlook-style" title="Home View Solutions Sales Team email signature preview" loading="lazy" sandbox=""></iframe></div></section>';
 }
 function renderEmails(){
- var h='<div class="banner"><div><strong>DRAFT MODE — NO EMAILS WILL BE SENT.</strong> The sales sender is verified in Brevo. Administrators can check the secure connection in Team & settings. Sending will remain off until the company footer, unsubscribe process and permissions are ready.</div></div>';
- if(app.emailFeatureError&&!app.preview){
-  h+='<div class="banner"><div>Email draft storage has not been installed yet. Apply the separate supabase/email-drafts.sql setup script before saving real drafts. Existing CRM features still work.</div></div>';
- }
- h+='<section class="panel"><div class="panel-head"><div><div class="panel-title">Team email drafts</div><div class="panel-kicker">Visible to authorized CRM members; editable only by the author</div></div><button type="button" class="text-action" data-modal="email">+ Compose</button></div><div class="panel-body">';
+ var h='<div class="banner"><div><strong>Sales email is connected.</strong> Email is sent only when someone explicitly clicks Send on a draft and the customer’s specific request or consent is documented. The approved Sales Team footer and Brevo unsubscribe link are attached automatically. Test with sales@ first.</div></div>';
+ if(app.emailFeatureError&&!app.preview)h+='<div class="banner"><div>Draft storage problem: '+encode(app.emailFeatureError)+'</div></div>';
+ if(app.suppressionError&&!app.preview)h+='<div class="banner"><div><strong>Sending blocked:</strong> could not load opt-outs. '+encode(app.suppressionError)+'</div></div>';
+ h+='<section class="panel"><div class="panel-head"><div><div class="panel-title">Team email drafts</div><div class="panel-kicker">Send only when requested or with express consent</div></div><button type="button" class="text-action" data-modal="email">+ Compose</button></div><div class="panel-body">';
  h+=app.email_messages.length?app.email_messages.map(function(m){
-  var by=memberName(m.created_by),canEdit=m.status==="draft"&&(app.preview||app.user&&app.user.id===m.created_by);
-  return '<div class="email-row"><div class="email-row-main"><div class="task-title">'+encode(m.subject)+'</div><div class="task-due">To: '+encode(m.to_email)+' · '+encode(companyName(m.company_id))+' · '+encode(by)+'</div><div class="email-preview">'+encode((m.body||"").slice(0,180))+'</div><div class="task-due">'+encode(String(m.status||"draft").toUpperCase())+' · '+encode(fmtDate(m.created_at))+'</div></div>'+(canEdit?'<button type="button" class="secondary-btn" data-edit-email="'+encode(m.id)+'">Edit draft</button>':"")+'</div>';
- }).join(""):'<div class="empty">No email drafts yet. Click Compose to create your first one.</div>';
+  var by=memberName(m.created_by),draft=m.status==="draft",canEdit=draft&&(app.preview||app.user&&app.user.id===m.created_by);
+  var optedOut=app.optOuts.some(function(o){return o.email===String(m.to_email||"").toLowerCase();});
+  var approved=(m.legal_basis==="customer_request"||m.legal_basis==="express_consent")&&String(m.basis_note||"").trim().length>=18;
+  var canSend=!app.preview&&draft&&!optedOut&&!app.suppressionError&&approved&&(canEdit||app.role==="admin");
+  var pending=app.emailSendingId===m.id;
+  var buttons='<div class="email-draft-actions" style="display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end">';
+  if(canEdit)buttons+='<button type="button" class="secondary-btn" data-edit-email="'+encode(m.id)+'">Edit draft</button>';
+  if(draft&&!app.preview&&app.role==="admin")buttons+='<button type="button" class="secondary-btn" data-send-test="'+encode(m.id)+'" '+(pending?'disabled':'')+'>Test to sales@</button>';
+  if(canSend)buttons+='<button type="button" class="primary-btn" data-send-approved="'+encode(m.id)+'" '+(pending?'disabled':'')+'>Send approved email</button>';
+  buttons+='</div>';
+  return '<div class="email-row"><div class="email-row-main"><div class="task-title">'+encode(m.subject)+'</div><div class="task-due">To: '+encode(m.to_email)+' · '+encode(companyName(m.company_id))+' · '+encode(by)+'</div><div class="email-preview">'+encode((m.body||"").slice(0,180))+'</div><div class="task-due">'+encode(String(m.status||"draft").toUpperCase())+' · '+encode(fmtDate(m.created_at))+'</div>'+
+    (optedOut?'<div class="hint" style="color:#ad392b;font-weight:700">Recipient unsubscribed — sending blocked</div>':draft&&!approved?'<div class="hint">Edit draft: record who requested the email, when and how, before sending.</div>':'')+'</div>'+buttons+'</div>';
+ }).join(""):'<div class="empty">No email drafts yet. Click Compose to create the first one.</div>';
+ h+='</div></section>';
+ h+='<section class="panel" style="margin-top:18px"><div class="panel-head"><div><div class="panel-title">Unsubscribed recipients</div><div class="panel-kicker">Block future emails when someone opts out</div></div><button type="button" class="text-action" data-modal="unsubscribe">+ Record unsubscribe</button></div><div class="panel-body">';
+ h+=app.optOuts.length?app.optOuts.map(function(o){return '<div class="task-due">'+encode(o.email)+' · '+encode(o.reason||"Requested unsubscribe")+'</div>';}).join(""):'<div class="hint">No opt-outs recorded here yet. Brevo’s own blocklist is checked before every send.</div>';
  h+='</div></section>';
  h+=salesFooterPreview();
- h+='<p class="hint" style="margin-top:15px">This is not an Outlook inbox. Marie’s personal mailbox stays private. Customer replies and outgoing sending require a later setup step.</p>';
+ h+='<p class="hint" style="margin-top:15px">Replies arrive in sales@homeviewsolutions.com, where Marie can review them. Record unsubscribe-by-reply requests here. Brevo also processes link unsubscribes. Marie’s private marie@ inbox is not shared.</p>';
  return h;
 }
 function updateAlertBadge(){
