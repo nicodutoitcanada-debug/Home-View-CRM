@@ -16,7 +16,7 @@ var STAGES=[
 var priorities=["hot","warm","cold"];
 var app={preview:true,user:null,client:null,workspace:null,member:null,role:"",view:new URLSearchParams(window.location.search).has("alerts")?"alerts":"dashboard",selectedCompany:null,
   companies:[],contacts:[],activities:[],tasks:[],email_messages:[],emailFeatureError:null,members:[],invites:[],search:"",filter:"all",taskFilter:"open",
-  modal:null,busy:false,channel:null,alertChannel:null,alerts:[],alertSettings:null,alertError:null,settingsError:null,phonePushEnabled:false,recoveryMode:false};
+  modal:null,busy:false,channel:null,alertChannel:null,alerts:[],alertSettings:null,alertError:null,settingsError:null,phonePushEnabled:false,brevoChecking:false,brevoCheck:null,recoveryMode:false};
 var el=function(id){return document.getElementById(id);};
 var encode=function(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");};
 var fmtDate=function(s){if(!s)return "Not scheduled";var d=new Date(String(s).slice(0,10)+"T12:00:00");return isNaN(d.getTime())?"—":d.toLocaleDateString("en-CA",{month:"short",day:"numeric",year:"numeric"});};
@@ -281,7 +281,7 @@ function renderDetail(){
  return h;
 }
 function renderEmails(){
- var h='<div class="banner"><div><strong>DRAFT MODE — NO EMAILS WILL BE SENT.</strong> Write and save messages here. We will connect sales@homeviewsolutions.com only after the mailbox and sending provider are verified.</div></div>';
+ var h='<div class="banner"><div><strong>DRAFT MODE — NO EMAILS WILL BE SENT.</strong> The sales sender is verified in Brevo. Administrators can check the secure connection in Team & settings. Sending will remain off until the company footer, unsubscribe process and permissions are ready.</div></div>';
  if(app.emailFeatureError&&!app.preview){
   h+='<div class="banner"><div>Email draft storage has not been installed yet. Apply the separate supabase/email-drafts.sql setup script before saving real drafts. Existing CRM features still work.</div></div>';
  }
@@ -451,6 +451,33 @@ async function checkPhonePush(){
   if(app.view==="settings")el("view").innerHTML=renderSettings();
  }catch(e){console.warn("Push registration state:",e);}
 }
+async function checkBrevoConnection(){
+ if(app.preview||app.role!=="admin"||!app.client||app.brevoChecking)return;
+ app.brevoChecking=true;app.brevoCheck=null;
+ if(app.view==="settings")el("view").innerHTML=renderSettings();
+ try{
+  var session=await app.client.auth.getSession();
+  if(session.error||!session.data.session)throw new Error("Please sign in again.");
+  var result=await app.client.functions.invoke("crm-brevo-status",{body:{action:"check"}});
+  if(result.error){
+   var message="Brevo connection check failed.";
+   if(result.error.context){
+    try{
+     var details=await result.error.context.json();
+     if(details&&details.message)message=String(details.message);
+    }catch(e){}
+   }
+   throw new Error(message);
+  }
+  if(!result.data||result.data.ok!==true)throw new Error(result.data&&result.data.message||"Could not verify Brevo access.");
+  app.brevoCheck={ok:true,message:"Brevo API access verified. Email sending remains switched off."};
+ }catch(e){
+  app.brevoCheck={ok:false,message:e.message||"Connection check failed."};
+ }finally{
+  app.brevoChecking=false;
+  if(app.view==="settings")el("view").innerHTML=renderSettings();
+ }
+}
 function renderSettings(){
  if(app.preview)return '<div class="settings-stack"><section class="panel"><div class="panel-head"><div class="panel-title">Connect your database</div></div><div class="panel-body"><p class="hint">This is a safe, fictional preview. To share real client information between Marie and Zanna, connect a Supabase project and install the database schema from this repository.</p><button class="primary-btn" data-action="connect">Set up secure database</button></div></section></div>';
  var h='<div class="settings-stack"><section class="panel"><div class="panel-head"><div class="panel-title">Workspace</div></div><div class="panel-body"><div class="field-key">Name</div><div class="company-name">'+encode(app.workspace.name)+'</div><div class="hint">Every member below shares one protected set of companies, contacts, notes and tasks.</div></div></section>';
@@ -462,6 +489,14 @@ function renderSettings(){
   h+='<p class="hint">Inviting someone authorizes their matching, verified email address. Ask them to open this CRM and create an account using that same email. The CRM does not automatically email invitations.</p>';
  }
  h+='</div></section>';
+ if(app.role==="admin"){
+  h+='<section class="panel"><div class="panel-head"><div><div class="panel-title">Sales email connection</div><div class="panel-kicker">Brevo / sales@homeviewsolutions.com</div></div></div><div class="panel-body">';
+  h+='<div class="hint"><strong>Email sending is OFF.</strong> The sales address and domain are verified in Brevo. This button safely checks that Supabase can access your Brevo account without sending an email.</div>';
+  h+='<button type="button" class="secondary-btn" style="margin-top:14px" data-action="checkBrevo" '+(app.brevoChecking?'disabled':'')+'>'+(app.brevoChecking?'Checking connection…':'Check Brevo connection')+'</button>';
+  if(app.brevoCheck)h+='<div class="hint" role="status" style="margin-top:10px;font-weight:650;color:'+(app.brevoCheck.ok?'#176a47':'#a43f38')+'">'+encode(app.brevoCheck.message)+'</div>';
+  h+='<p class="hint" style="margin-top:14px">Before turning on sending, we still need Marie’s approved HTML footer, the business postal address, unsubscribe handling and an approved sales-follow-up workflow. Your CRM notes and client records will not be changed.</p>';
+  h+='</div></section>';
+ }
  var alertSwitches=[
   ["enabled","All CRM alerts"],["company_alerts","New leads and company updates"],
   ["activity_alerts","Calls, notes and customer activity"],["task_alerts","Newly assigned tasks"],
@@ -689,6 +724,7 @@ function delegateClick(e){
   if(action==="connect")openModal("connect");
   else if(action==="viewTasks")go("tasks");
   else if(action==="viewCompanies"||action==="back")go("companies");
+   else if(action==="checkBrevo")checkBrevoConnection();
    else if(action==="markAllAlertsRead")markAllAlertsRead().catch(function(e){notify(e.message,true);});
    else if(action==="enablePhonePush")enablePhonePush().catch(function(e){notify(e.message,true);});
    else if(action==="disablePhonePush")disablePhonePush().catch(function(e){notify(e.message,true);});
