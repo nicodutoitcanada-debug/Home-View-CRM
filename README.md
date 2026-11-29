@@ -102,3 +102,18 @@ Before changes, an additive private backup was created **inside Supabase** in sc
 
 ### Rollout notes
 The CRM website files can be updated independently of Supabase customer records. Retain the private backup and test live login, note saves and alert display with Marie and Zanna. If a UI regression appears, revert the GitHub commit; **do not reset the database**. Real device testing is necessary to confirm push delivery after the remaining setup.
+
+## Brevo connection test — November 29, 2026
+
+The `sales@homeviewsolutions.com` sender and `homeviewsolutions.com` domain were verified within Brevo. The restricted key `BREVO_API_KEY` was saved by the user in **Home View CRM → Supabase Edge Function Secrets**. No secret is stored in GitHub.
+
+- Secure function: `supabase/functions/crm-brevo-status/index.ts`, deployed as `crm-brevo-status` with JWT verification **enabled**.
+- Only authenticated workspace **administrators** may run `Check Brevo connection` in the CRM **Team & settings** page.
+- The function uses the server-only environment variable `BREVO_API_KEY` to perform a **GET** request to Brevo `/v3/emailCampaigns?limit=1&offset=0` and returns only a success/failure status, not campaign data or credentials.
+- No API credentials are returned to the browser and no contact or email data is sent to Brevo by this check.
+- **Email sending is deliberately DISABLED.** This is a read-only integration verification only.
+- Before enabling sending: obtain Marie's approved signature HTML and real business postal address, choose an appropriate marketing-campaign workflow for sales messages, implement recipient consent evidence and centralized suppression/unsubscribe handling, and test with an internal recipient before going live.
+- The current restricted key grants Email campaigns and Contacts access, **not** Transactional email access. Do not attempt to use the transactional send endpoint with it. Sales promotional messages must not be misclassified as transactional; follow Brevo provider requirements and Canadian CASL.
+- Existing CRM customer records, descriptions, tasks, contacts, authentication and RLS are unchanged.
+
+Testing: sign into CRM as an administrator, open Team & settings, click **Check Brevo connection**, and verify the result. A live signed-in browser test is required to confirm the Edge Function call; the function's deployment alone is not proof the Brevo key works.
