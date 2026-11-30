@@ -15,7 +15,7 @@ var STAGES=[
 ];
 var priorities=["hot","warm","cold"];
 var app={preview:true,user:null,client:null,workspace:null,member:null,role:"",view:new URLSearchParams(window.location.search).has("alerts")?"alerts":"dashboard",selectedCompany:null,
-  companies:[],contacts:[],activities:[],tasks:[],email_messages:[],emailFeatureError:null,optOuts:[],suppressionError:null,emailSendingId:null,members:[],invites:[],search:"",filter:"all",taskFilter:"open",
+  companies:[],contacts:[],activities:[],tasks:[],email_messages:[],emailFeatureError:null,optOuts:[],suppressionError:null,emailSendingId:null,deliveryCheckingId:null,deliveryChecks:{},members:[],invites:[],search:"",filter:"all",taskFilter:"open",
   modal:null,busy:false,channel:null,alertChannel:null,alerts:[],alertSettings:null,alertError:null,settingsError:null,phonePushEnabled:false,recoveryMode:false};
 var el=function(id){return document.getElementById(id);};
 var encode=function(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");};
@@ -318,9 +318,12 @@ function renderEmails(){
     if(canSend)buttons+='<button type="button" class="primary-btn" data-send-approved="'+encode(m.id)+'" '+(pending?'disabled':'')+'>Send email</button>';
     else buttons+='<button type="button" class="primary-btn" disabled title="'+encode(eligibility.reason)+'">Send email</button>';
   }
+  if(m.status==="sent"){
+    buttons+='<button type="button" class="secondary-btn" data-check-delivery="'+encode(m.id)+'" '+(app.deliveryCheckingId===m.id?'disabled':'')+'>Check delivery</button>';
+  }
   buttons+='</div>';
   return '<div class="email-row"><div class="email-row-main"><div class="task-title">'+encode(m.subject)+'</div><div class="task-due">To: '+encode(m.to_email)+' · '+encode(companyName(m.company_id))+' · '+encode(by)+'</div><div class="email-preview">'+encode((m.body||"").slice(0,180))+'</div><div class="task-due">'+encode(String(m.status||"draft").toUpperCase())+' · '+encode(fmtDate(m.created_at))+'</div>'+
-    (m.status==="failed"?'<div class="hint" style="margin-top:7px;color:#a43b2a;font-weight:700">Sending failed: '+encode(m.error_message||"The email was not confirmed as sent.")+'</div>':draft&&!canSend?'<div class="hint" style="margin-top:6px;color:#a43b2a;font-weight:600">'+encode(eligibility.reason)+'</div>':draft&&eligibility.own?'<div class="hint" style="margin-top:6px">Your own CRM email — safe for an internal check.</div>':'')+'</div>'+buttons+'</div>';
+    (m.status==="failed"?'<div class="hint" style="margin-top:7px;color:#a43b2a;font-weight:700">Sending failed: '+encode(m.error_message||"The email was not confirmed as sent.")+'</div>':draft&&!canSend?'<div class="hint" style="margin-top:6px;color:#a43b2a;font-weight:600">'+encode(eligibility.reason)+'</div>':draft&&eligibility.own?'<div class="hint" style="margin-top:6px">Your own CRM email — safe for an internal check.</div>':'')+(app.deliveryChecks[m.id]?'<div class="hint" style="margin-top:8px;font-weight:700;color:#21374b">'+encode(app.deliveryChecks[m.id])+'</div>':'')+'</div>'+buttons+'</div>';
  }).join(""):'<div class="empty">No email drafts yet. Click Compose to create the first one.</div>';
  h+='</div></section>';
  h+='<section class="panel" style="margin-top:18px"><div class="panel-head"><div><div class="panel-title">Unsubscribed recipients</div><div class="panel-kicker">Block future emails when someone opts out</div></div><button type="button" class="text-action" data-modal="unsubscribe">+ Record unsubscribe</button></div><div class="panel-body">';
@@ -750,7 +753,30 @@ async function sendSalesEmail(emailId){
  }catch(e){notify(e.message||"Email send failed.",true);await refresh().catch(function(){});}
  finally{app.emailSendingId=null;if(app.view==="emails")render();}
 }
+async function checkSalesEmailDelivery(emailId){
+ if(app.preview||!app.client||app.deliveryCheckingId)return;
+ var mail=app.email_messages.find(function(m){return String(m.id)===String(emailId);});
+ if(!mail||mail.status!=="sent")return notify("This email has not been submitted successfully to Brevo.",true);
+ app.deliveryCheckingId=emailId;render();
+ try{
+  var res=await app.client.functions.invoke("crm-sales-email",{body:{action:"delivery_status",email_id:emailId}});
+  if(res.error){
+   var detail=res.error.message||"Could not check Brevo delivery.";
+   if(res.error.context){try{var extra=await res.error.context.json();if(extra&&extra.message)detail=extra.message;}catch(e){}}
+   throw new Error(detail);
+  }
+  if(!res.data||!res.data.ok)throw new Error(res.data&&res.data.message||"Brevo did not return a delivery report.");
+  app.deliveryChecks[emailId]=res.data.message||"Brevo report received, but no delivery details were available.";
+ }catch(err){
+  app.deliveryChecks[emailId]="Delivery check unavailable: "+String(err.message||"Please try again.");
+ }finally{
+  app.deliveryCheckingId=null;
+  if(app.view==="emails")render();
+ }
+}
 function delegateClick(e){
+ var deliveryBtn=e.target.closest("[data-check-delivery]");
+ if(deliveryBtn){checkSalesEmailDelivery(deliveryBtn.dataset.checkDelivery);return;}
  var approved=e.target.closest("[data-send-approved]");
  if(approved){sendSalesEmail(approved.dataset.sendApproved);return;}
  var nav=e.target.closest("[data-nav]");if(nav){go(nav.dataset.nav);return;}
