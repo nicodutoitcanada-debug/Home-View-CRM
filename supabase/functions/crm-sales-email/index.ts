@@ -215,8 +215,8 @@ Deno.serve(async req => {
  const sendingToSelf=Boolean(verification.data.user.email_confirmed_at)&&to===authEmail;
  if(!sendingToSelf &&
     (!["express_consent","customer_request"].includes(m.legal_basis)||
-      String(m.basis_note||"").trim().length<18))
-   return reply(409,{ok:false,message:"For customer emails, record their specific request or express consent and when/how it was given. Sending to your own verified CRM address does not require customer permission."},origin);
+      String(m.basis_note||"").trim().length<6))
+   return reply(409,{ok:false,message:"For customer emails, record their request or express consent, including a short note about how it was given. Sending to your own verified CRM address does not require customer permission."},origin);
  const blocked=await adminClient.from("email_opt_outs").select("email").eq("workspace_id",m.workspace_id).eq("email",to).maybeSingle();
  if(blocked.error)return reply(503,{ok:false,message:"Could not check the CRM unsubscribe list. Nothing sent."},origin);
  if(blocked.data)return reply(409,{ok:false,message:"This recipient has unsubscribed. Nothing sent."},origin);
