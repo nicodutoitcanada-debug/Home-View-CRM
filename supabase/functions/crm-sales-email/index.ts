@@ -122,7 +122,7 @@ Deno.serve(async req => {
  const userId=verification.data.user.id;
  let input;
  try{input=await req.json()}catch{return reply(400,{ok:false,message:"Invalid request."},origin);}
- if(!["send","mark_sent_externally"].includes(input?.action)||! /^[a-f0-9-]{36}$/i.test(input?.email_id||""))
+ if(!["send","check_external","mark_sent_externally"].includes(input?.action)||! /^[a-f0-9-]{36}$/i.test(input?.email_id||""))
    return reply(400,{ok:false,message:"Unknown action or draft."},origin);
  const row=await userClient.from("email_messages").select("*").eq("id",input.email_id).maybeSingle();
  if(row.error||!row.data)return reply(404,{ok:false,message:"Draft not found in your workspace."},origin);
@@ -150,12 +150,13 @@ Deno.serve(async req => {
  // External sending is initiated by the signed-in member in Gmail or Outlook.
  // This action only records a user-confirmed send; the server never sends mail.
  // Do not skip CRM and Brevo opt-out checks.
- if(input.action==="mark_sent_externally"){
+ if(input.action==="check_external"||input.action==="mark_sent_externally"){
    try{
      try{
        const contact=await brevo("/contacts/"+encodeURIComponent(to),"GET",undefined,apiKey);
        if(contact.emailBlacklisted)return reply(409,{ok:false,message:"This recipient is unsubscribed in Brevo. Nothing recorded."},origin);
      }catch(err){if(err.httpStatus!==404)throw err;}
+     if(input.action==="check_external")return reply(200,{ok:true,mode:"check_external",recipient:to,message:"Recipient passed CRM and Brevo suppression checks. No email sent."},origin);
      const recorded=await adminClient.from("email_messages").update({
        status:"sent",sent_at:new Date().toISOString(),
        provider_message_id:"external-mail-app:"+userId,
