@@ -305,8 +305,7 @@ function renderEmails(){
  var h='';
  if(app.emailFeatureError&&!app.preview)h+='<div class="banner"><div>Draft storage problem: '+encode(app.emailFeatureError)+'</div></div>';
  if(app.suppressionError&&!app.preview)h+='<div class="banner"><div><strong>Sending blocked:</strong> could not load opt-outs. '+encode(app.suppressionError)+'</div></div>';
- h+='<div class="banner"><div><strong>Want a regular personal email?</strong> Select <b>Send using Gmail</b> or <b>Send using Outlook</b> on a draft. It opens your own signed-in email account with the message filled in. Press Send there, then return here and click <b>Mark sent in email app</b>. The sender will be YOUR email address, not sales@. The CRM Brevo button remains available.</div></div>';
- h+='<section class="panel"><div class="panel-head"><div><div class="panel-title">Sales emails</div><div class="panel-kicker">Send approved follow-ups from sales@, or use your own email account.</div></div><button type="button" class="text-action" data-modal="email">+ Compose</button></div><div class="panel-body">';
+ h+='<section class="panel"><div class="panel-head"><div><div class="panel-title">Sales emails</div><div class="panel-kicker">Approved follow-ups from sales@homeviewsolutions.com</div></div><button type="button" class="text-action" data-modal="email">+ Compose</button></div><div class="panel-body">';
  h+=app.email_messages.length?app.email_messages.map(function(m){
   var by=memberName(m.created_by),draft=m.status==="draft",canEdit=draft&&(app.preview||app.user&&app.user.id===m.created_by);
   var optedOut=app.optOuts.some(function(o){return o.email===String(m.to_email||"").toLowerCase();});
@@ -316,12 +315,7 @@ function renderEmails(){
   var buttons='<div class="email-draft-actions" style="display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end">';
   if(canEdit)buttons+='<button type="button" class="secondary-btn" data-edit-email="'+encode(m.id)+'">Edit draft</button>';
   if(draft&&!app.preview&&(canEdit||app.role==="admin")){
-    if(canSend){
-      buttons+='<button type="button" class="primary-btn" data-send-approved="'+encode(m.id)+'" '+(pending?'disabled':'')+'>Send via CRM (Brevo)</button>';
-      buttons+='<button type="button" class="secondary-btn" data-mail-app="gmail" data-mail-id="'+encode(m.id)+'">Send using Gmail</button>';
-      buttons+='<button type="button" class="secondary-btn" data-mail-app="outlook" data-mail-id="'+encode(m.id)+'">Send using Outlook</button>';
-      buttons+='<button type="button" class="secondary-btn" data-mark-externally="'+encode(m.id)+'">Mark sent in email app</button>';
-    }
+    if(canSend)buttons+='<button type="button" class="primary-btn" data-send-approved="'+encode(m.id)+'" '+(pending?'disabled':'')+'>Send email</button>';
     else buttons+='<button type="button" class="primary-btn" disabled title="'+encode(eligibility.reason)+'">Send email</button>';
   }
   buttons+='</div>';
@@ -756,70 +750,7 @@ async function sendSalesEmail(emailId){
  }catch(e){notify(e.message||"Email send failed.",true);await refresh().catch(function(){});}
  finally{app.emailSendingId=null;if(app.view==="emails")render();}
 }
-async function openInOwnEmailAccount(emailId,provider){
- var draft=app.email_messages.find(function(m){return String(m.id)===String(emailId);});
- if(!draft)return notify("Draft not found.",true);
- var eligible=emailSendEligibility(draft);
- if(!eligible.allowed)return notify(eligible.reason,true);
- var body=String(draft.body||"").trim()+"\n\n--\nHome View Solutions | Sales Team\n(825) 963-4410 | www.homeviewsolutions.com\nsales@homeviewsolutions.com\n4787 Kinney Rd SW, Edmonton, AB T6W 4K1, Canada\n\nTo stop receiving marketing messages from Home View Solutions, reply with Unsubscribe or email sales@homeviewsolutions.com with subject Unsubscribe.";
- var url;
- if(provider==="gmail"){
-  url=new URL("https://mail.google.com/mail/");
-  url.searchParams.set("view","cm");url.searchParams.set("fs","1");
-  url.searchParams.set("to",String(draft.to_email||""));
-  url.searchParams.set("su",String(draft.subject||""));
-  url.searchParams.set("body",body);
- }else{
-  url=new URL("https://outlook.office.com/mail/deeplink/compose");
-  url.searchParams.set("to",String(draft.to_email||""));
-  url.searchParams.set("subject",String(draft.subject||""));
-  url.searchParams.set("body",body);
- }
- // Open a tab during the user click. The authenticated server must verify
- // CRM opt-outs and Brevo blacklist status before any recipient details are sent.
- var tab=window.open("about:blank","_blank");
- if(tab){try{tab.opener=null;tab.document.write("<p style='font-family:Arial,sans-serif'>Checking recipient permissions...</p>");}catch(e){}}
- try{
-  var res=await app.client.functions.invoke("crm-sales-email",{body:{action:"check_external",email_id:emailId}});
-  if(res.error){
-   var detail=res.error.message||"Could not check recipient unsubscribe status.";
-   if(res.error.context){try{var extra=await res.error.context.json();if(extra&&extra.message)detail=extra.message;}catch(e){}}
-   throw new Error(detail);
-  }
-  if(!res.data||!res.data.ok)throw new Error(res.data&&res.data.message||"Recipient status was not verified.");
-  if(tab){tab.location.replace(url.href);}else{window.location.href=url.href;}
-  notify("Review and send in your own "+(provider==="gmail"?"Gmail":"Outlook")+" account, then mark the draft sent here.");
- }catch(err){
-  if(tab){try{tab.close();}catch(e){}}
-  notify(err.message||"Could not verify the recipient.",true);
- }
-}
-async function markExternallySent(emailId){
- if(app.preview||!app.client||app.emailSendingId)return;
- var draft=app.email_messages.find(function(m){return String(m.id)===String(emailId);});
- if(!draft)return;
- var eligible=emailSendEligibility(draft);
- if(!eligible.allowed)return notify(eligible.reason,true);
- if(!window.confirm("Have you ALREADY clicked Send in your own email app to "+draft.to_email+"? This only records it in the CRM; it does NOT send the email."))return;
- app.emailSendingId=emailId;render();
- try{
-  var res=await app.client.functions.invoke("crm-sales-email",{body:{action:"mark_sent_externally",email_id:emailId}});
-  if(res.error){
-   var detail=res.error.message||"Could not record sent email.";
-   if(res.error.context){try{var extra=await res.error.context.json();if(extra&&extra.message)detail=extra.message;}catch(e){}}
-   throw new Error(detail);
-  }
-  if(!res.data||!res.data.ok)throw new Error(res.data&&res.data.message||"Email status not updated.");
-  notify("Recorded as sent from your own email app.");
-  await refresh();
- }catch(e){notify(e.message||"Could not mark email sent.",true);await refresh().catch(function(){});}
- finally{app.emailSendingId=null;if(app.view==="emails")render();}
-}
 function delegateClick(e){
- var ownMail=e.target.closest("[data-mail-app]");
- if(ownMail){openInOwnEmailAccount(ownMail.dataset.mailId,ownMail.dataset.mailApp);return;}
- var markOwn=e.target.closest("[data-mark-externally]");
- if(markOwn){markExternallySent(markOwn.dataset.markExternally);return;}
  var approved=e.target.closest("[data-send-approved]");
  if(approved){sendSalesEmail(approved.dataset.sendApproved);return;}
  var nav=e.target.closest("[data-nav]");if(nav){go(nav.dataset.nav);return;}
