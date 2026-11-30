@@ -289,7 +289,7 @@ function emailSendEligibility(m){
  // The server independently validates that the address is truly theirs.
  var recipient=String(m.to_email||"").trim().toLowerCase();
  var own=!!(app.user&&app.user.email&&recipient===String(app.user.email).trim().toLowerCase());
- var documented=(m.legal_basis==="customer_request"||m.legal_basis==="express_consent")&&String(m.basis_note||"").trim().length>=18;
+ var documented=(m.legal_basis==="customer_request"||m.legal_basis==="express_consent")&&String(m.basis_note||"").trim().length>=6;
  if(app.preview||!app.user)return {allowed:false,reason:"Sign in to send emails.",own:own};
  if(m.status!=="draft")return {allowed:false,reason:"Already submitted or no longer a draft.",own:own};
  if(m.created_by!==app.user.id&&app.role!=="admin")return {allowed:false,reason:"Only the draft author or an administrator can send.",own:own};
@@ -298,7 +298,7 @@ function emailSendEligibility(m){
  if(own)return {allowed:true,reason:"Sending to your own signed-in email address.",own:true};
  if(!["customer_request","express_consent"].includes(m.legal_basis))
    return {allowed:false,reason:"Choose Customer requested follow-up or Express consent under Edit draft. Other permission types are saved for review but do not authorize sending.",own:false};
- if(!documented)return {allowed:false,reason:"Under Edit draft, write when and how the recipient agreed to receive this email (at least 18 characters).",own:false};
+ if(!documented)return {allowed:false,reason:"Under Edit draft, add a short note describing the customer request or consent.",own:false};
  return {allowed:true,reason:"Recipient permission recorded.",own:false};
 }
 function renderEmails(){
@@ -562,15 +562,15 @@ function openModal(kind,record,parent){
     input("subject","Subject",r.subject,"text",true,true,'maxlength="250"')+
     select("company_id","Related company",companyOptions(),r.company_id||cid,true)+
     area("body","Message",r.body)+
-    select("legal_basis","Email permission / exemption to review",[
+    select("legal_basis","Reason for email",[
       ["review_required","Not checked — save only"],
       ["customer_request","Customer requested this email"],
       ["express_consent","Express consent"],
       ["implied_consent","Implied consent — review only"],
       ["b2b_exemption","Possible B2B exemption — review only"]
     ],r.legal_basis||"review_required",true)+
-    area("basis_note","For customer emails: when/how did they give permission?",r.basis_note||"")+
-    '<div class="hint" style="grid-column:1/-1">Emails to your own signed-in CRM address can be sent without a customer-permission note. For customers, select Customer requested this email or Express consent, and record when/how permission was given. Save the draft, then tap Send email.</div>';
+    area("basis_note","Short note: how the customer requested or approved the email",r.basis_note||"")+
+    '<div class="hint" style="grid-column:1/-1">Emails to your own signed-in CRM address can be sent without a customer-permission note. For customers who requested an email or gave express consent, choose the reason and enter a short note (e.g. Asked during phone call). Save the draft, then tap Send email.</div>';
  }else if(kind==="unsubscribe"){
   title="Record unsubscribe request";
   body=input("email","Customer email address",r.email,"email",true,true)+
