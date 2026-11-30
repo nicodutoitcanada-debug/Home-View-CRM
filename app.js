@@ -64,7 +64,7 @@ function demo(){
  app.invites=[];app.user=null;app.workspace=null;app.role="demo";
  render();
 }
-function notify(message,error){var t=el("toast");t.textContent=message;t.style.background=error?"#a43f38":"#19263a";t.classList.remove("hidden");clearTimeout(notify.timer);notify.timer=setTimeout(function(){t.classList.add("hidden");},4300);}
+function notify(message,error){var t=el("toast");t.textContent=message;t.style.background=error?"#a43f38":"#19263a";t.title=error?"Tap to dismiss this error":"";t.style.cursor=error?"pointer":"";t.onclick=error?function(){t.classList.add("hidden");}:null;t.classList.remove("hidden");clearTimeout(notify.timer);notify.timer=setTimeout(function(){t.classList.add("hidden");},error?20000:4300);}
 function config(){
  var c=window.HVS_CONFIG||{},stored={};
  try{stored=JSON.parse(localStorage.getItem("hvs-crm-public-config")||"{}");}catch(e){}
@@ -320,7 +320,7 @@ function renderEmails(){
   }
   buttons+='</div>';
   return '<div class="email-row"><div class="email-row-main"><div class="task-title">'+encode(m.subject)+'</div><div class="task-due">To: '+encode(m.to_email)+' · '+encode(companyName(m.company_id))+' · '+encode(by)+'</div><div class="email-preview">'+encode((m.body||"").slice(0,180))+'</div><div class="task-due">'+encode(String(m.status||"draft").toUpperCase())+' · '+encode(fmtDate(m.created_at))+'</div>'+
-    (draft&&!canSend?'<div class="hint" style="margin-top:6px;color:#a43b2a;font-weight:600">'+encode(eligibility.reason)+'</div>':draft&&eligibility.own?'<div class="hint" style="margin-top:6px">Your own CRM email — safe for an internal check.</div>':'')+'</div>'+buttons+'</div>';
+    (m.status==="failed"?'<div class="hint" style="margin-top:7px;color:#a43b2a;font-weight:700">Sending failed: '+encode(m.error_message||"The email was not confirmed as sent.")+'</div>':draft&&!canSend?'<div class="hint" style="margin-top:6px;color:#a43b2a;font-weight:600">'+encode(eligibility.reason)+'</div>':draft&&eligibility.own?'<div class="hint" style="margin-top:6px">Your own CRM email — safe for an internal check.</div>':'')+'</div>'+buttons+'</div>';
  }).join(""):'<div class="empty">No email drafts yet. Click Compose to create the first one.</div>';
  h+='</div></section>';
  h+='<section class="panel" style="margin-top:18px"><div class="panel-head"><div><div class="panel-title">Unsubscribed recipients</div><div class="panel-kicker">Block future emails when someone opts out</div></div><button type="button" class="text-action" data-modal="unsubscribe">+ Record unsubscribe</button></div><div class="panel-body">';
