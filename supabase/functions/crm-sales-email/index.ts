@@ -122,7 +122,7 @@ Deno.serve(async req => {
  const userId=verification.data.user.id;
  let input;
  try{input=await req.json()}catch{return reply(400,{ok:false,message:"Invalid request."},origin);}
- if(!["send","check_external","mark_sent_externally"].includes(input?.action)||! /^[a-f0-9-]{36}$/i.test(input?.email_id||""))
+ if(input?.action!=="send"||! /^[a-f0-9-]{36}$/i.test(input?.email_id||""))
    return reply(400,{ok:false,message:"Unknown action or draft."},origin);
  const row=await userClient.from("email_messages").select("*").eq("id",input.email_id).maybeSingle();
  if(row.error||!row.data)return reply(404,{ok:false,message:"Draft not found in your workspace."},origin);
@@ -147,28 +147,6 @@ Deno.serve(async req => {
  const blocked=await adminClient.from("email_opt_outs").select("email").eq("workspace_id",m.workspace_id).eq("email",to).maybeSingle();
  if(blocked.error)return reply(503,{ok:false,message:"Could not check the CRM unsubscribe list. Nothing sent."},origin);
  if(blocked.data)return reply(409,{ok:false,message:"This recipient has unsubscribed. Nothing sent."},origin);
- // External sending is initiated by the signed-in member in Gmail or Outlook.
- // This action only records a user-confirmed send; the server never sends mail.
- // Do not skip CRM and Brevo opt-out checks.
- if(input.action==="check_external"||input.action==="mark_sent_externally"){
-   try{
-     try{
-       const contact=await brevo("/contacts/"+encodeURIComponent(to),"GET",undefined,apiKey);
-       if(contact.emailBlacklisted)return reply(409,{ok:false,message:"This recipient is unsubscribed in Brevo. Nothing recorded."},origin);
-     }catch(err){if(err.httpStatus!==404)throw err;}
-     if(input.action==="check_external")return reply(200,{ok:true,mode:"check_external",recipient:to,message:"Recipient passed CRM and Brevo suppression checks. No email sent."},origin);
-     const recorded=await adminClient.from("email_messages").update({
-       status:"sent",sent_at:new Date().toISOString(),
-       provider_message_id:"external-mail-app:"+userId,
-       error_message:null,updated_at:new Date().toISOString()
-     }).eq("id",m.id).eq("workspace_id",m.workspace_id).eq("status","draft").select("id").maybeSingle();
-     if(recorded.error)throw recorded.error;
-     if(!recorded.data)return reply(409,{ok:false,message:"Draft was already processed. Nothing changed."},origin);
-     return reply(200,{ok:true,mode:"mark_sent_externally",recipient:to,message:"User confirmed external email was sent. Recorded in CRM only."},origin);
-   }catch(err){
-     return reply(503,{ok:false,message:"Could not verify suppression status or record your external send: "+String(err.message||"Unknown error").slice(0,125)},origin);
-   }
- }
  if(input.action==="send"){
   // Member-rate limit to reduce accidental unsolicited campaigns.
   const count=await adminClient.from("email_messages").select("id",{count:"exact",head:true})
