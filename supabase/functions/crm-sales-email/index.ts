@@ -161,7 +161,7 @@ Deno.serve(async req => {
  const userId=verification.data.user.id;
  let input;
  try{input=await req.json()}catch{return reply(400,{ok:false,message:"Invalid request."},origin);}
- if(input?.action!=="send"||! /^[a-f0-9-]{36}$/i.test(input?.email_id||""))
+ if(!["send","delivery_status"].includes(input?.action)||! /^[a-f0-9-]{36}$/i.test(input?.email_id||""))
    return reply(400,{ok:false,message:"Unknown action or draft."},origin);
  const row=await userClient.from("email_messages").select("*").eq("id",input.email_id).maybeSingle();
  if(row.error||!row.data)return reply(404,{ok:false,message:"Draft not found in your workspace."},origin);
@@ -170,6 +170,40 @@ Deno.serve(async req => {
  if(member.error||!member.data)return reply(403,{ok:false,message:"You do not have permission to send from this workspace."},origin);
  if(m.created_by!==userId && member.data.role!=="admin")
    return reply(403,{ok:false,message:"Only the draft author or administrator may send."},origin);
+ // Read-only Brevo report for an email already submitted. This branch does
+ // not add recipients, create campaigns, update records, or send any message.
+ if(input.action==="delivery_status"){
+   const campaignId=String(m.provider_message_id||"");
+   if(m.status!=="sent" || !/^\\d{1,16}$/.test(campaignId))
+     return reply(409,{ok:false,message:"This email has no confirmed Brevo campaign to check."},origin);
+   try{
+     const campaign=await brevo("/emailCampaigns/"+campaignId+
+       "?statistics=globalStats&excludeHtmlContent=true","GET",undefined,apiKey);
+     const stats=campaign.statistics?.globalStats||{};
+     const getCount=key=>{
+       const raw=stats[key];
+       const value=raw===undefined||raw===null?null:Number(raw);
+       return value!==null && Number.isFinite(value) && value>=0 ? value : null;
+     };
+     const delivered=getCount("delivered"),sent=getCount("sent");
+     const hardBounces=getCount("hardBounces"),softBounces=getCount("softBounces");
+     const status=String(campaign.status||"unknown");
+     let message;
+     if(delivered!==null && delivered>0)
+       message="Brevo reports delivery to the recipient's mail server. Check your Inbox, Junk and workplace quarantine; this does not confirm inbox placement.";
+     else if((hardBounces||0)>0)
+       message="Brevo reports a hard bounce: the receiving mail server rejected the message.";
+     else if((softBounces||0)>0)
+       message="Brevo reports a soft bounce: temporary delivery failure. The message may be delayed or rejected.";
+     else
+       message="Brevo campaign status: "+status+". Delivery to the recipient's mail server is not yet confirmed by these statistics.";
+     return reply(200,{ok:true,mode:"delivery_status",status,
+       delivered,sent,hard_bounces:hardBounces,soft_bounces:softBounces,message},origin);
+   }catch(err){
+     return reply(502,{ok:false,message:"Could not retrieve the Brevo delivery report: "+String(err.message||"Unknown error").slice(0,145)},origin);
+   }
+ }
+
  if(m.status!=="draft")return reply(409,{ok:false,message:"This email is no longer an unsent draft."},origin);
  if(!m.subject?.trim()||!m.body?.trim())return reply(400,{ok:false,message:"Email subject or body is missing."},origin);
  let to=String(m.to_email).trim().toLowerCase();
