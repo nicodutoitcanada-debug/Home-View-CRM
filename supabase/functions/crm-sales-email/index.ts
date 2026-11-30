@@ -66,6 +66,26 @@ async function findListFolder(key) {
   if(!Number.isInteger(created.id))throw new Error("Could not establish a Brevo contacts folder.");
   return created.id;
 }
+// A Brevo contact-list write can be accepted before the campaign recipient
+// list is queryable. Read the actual list, not just the contact creation result.
+const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
+async function waitForCampaignRecipient(listId,address,key) {
+  const delays=[0,650,1400,2600,4200];
+  const expected=String(address).trim().toLowerCase();
+  for(let attempt=0;attempt<delays.length;attempt++){
+    if(delays[attempt])await pause(delays[attempt]);
+    const info=await brevo("/contacts/lists/"+listId+"/contacts?limit=50&offset=0","GET",undefined,key);
+    const entry=(Array.isArray(info.contacts)?info.contacts:[]).find(
+      contact=>String(contact.email||"").trim().toLowerCase()===expected
+    );
+    if(entry){
+      if(entry.emailBlacklisted || (entry.listUnsubscribed||[]).some(id=>Number(id)===Number(listId)))
+        throw new Error("Recipient is unsubscribed in Brevo. Nothing sent.");
+      return true;
+    }
+  }
+  throw new Error("Brevo has not confirmed the recipient in its campaign list. Nothing sent. Please create a new draft and try again later.");
+}
 async function sendCampaign(address,message,footer,key) {
   // Respect a contact's existing Brevo suppression/unsubscribe before creating a campaign.
   let exists=false;
@@ -83,10 +103,15 @@ async function sendCampaign(address,message,footer,key) {
   },key);
   if(!Number.isInteger(list.id))throw new Error("Brevo recipient list creation was unsuccessful.");
   if(exists){
-    await brevo("/contacts/lists/"+list.id+"/contacts/add","POST",{emails:[address]},key);
+    const added=await brevo("/contacts/lists/"+list.id+"/contacts/add","POST",{emails:[address]},key);
+    // Brevo can return HTTP 201 with an address in its failure array.
+    if(Array.isArray(added.failure) && added.failure.some(
+      email=>String(email).trim().toLowerCase()===address.toLowerCase()
+    ))throw new Error("Brevo could not add the recipient to the campaign list. Nothing sent.");
   }else{
     await brevo("/contacts","POST",{email:address,listIds:[list.id],updateEnabled:false},key);
   }
+  await waitForCampaignRecipient(list.id,address,key);
   const content='<html><head><meta charset="utf-8"></head><body>'+
     '<div style="max-width:630px;margin:0;font-family:Arial,Helvetica,sans-serif;">'+
     htmlBody(message.body)+'<div style="margin-top:24px;">'+footer+'</div>'+
@@ -102,8 +127,22 @@ async function sendCampaign(address,message,footer,key) {
     recipients:{listIds:[list.id]}
   },key);
   if(!Number.isInteger(campaign.id))throw new Error("Campaign creation failed.");
-  await brevo("/emailCampaigns/"+campaign.id+"/sendNow","POST",undefined,key);
-  return String(campaign.id);
+  // Retry only when Brevo explicitly rejects the send with "no contacts".
+  // Never retry network timeouts or an ambiguous send response: those may
+  // already have queued an email and retrying could send duplicates.
+  const delays=[1800,3800,6200];
+  for(let attempt=0;attempt<=delays.length;attempt++){
+    try{
+      await brevo("/emailCampaigns/"+campaign.id+"/sendNow","POST",undefined,key);
+      return String(campaign.id);
+    }catch(err){
+      if(err.httpStatus!==400 ||
+         !/no contacts associated with the given recipients info/i.test(String(err.message||"")) ||
+         attempt===delays.length)throw err;
+      await pause(delays[attempt]);
+      await waitForCampaignRecipient(list.id,address,key);
+    }
+  }
 }
 Deno.serve(async req => {
  const origin=req.headers.get("origin");
