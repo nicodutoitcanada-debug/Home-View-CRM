@@ -756,7 +756,7 @@ async function sendSalesEmail(emailId){
  }catch(e){notify(e.message||"Email send failed.",true);await refresh().catch(function(){});}
  finally{app.emailSendingId=null;if(app.view==="emails")render();}
 }
-function openInOwnEmailAccount(emailId,provider){
+async function openInOwnEmailAccount(emailId,provider){
  var draft=app.email_messages.find(function(m){return String(m.id)===String(emailId);});
  if(!draft)return notify("Draft not found.",true);
  var eligible=emailSendEligibility(draft);
@@ -775,9 +775,24 @@ function openInOwnEmailAccount(emailId,provider){
   url.searchParams.set("subject",String(draft.subject||""));
   url.searchParams.set("body",body);
  }
- // The action is triggered directly by the user's click, avoiding popup blocking.
- window.open(url.href,"_blank","noopener");
- notify("Review and send in your own "+(provider==="gmail"?"Gmail":"Outlook")+" account, then mark the draft sent here.");
+ // Open a tab during the user click. The authenticated server must verify
+ // CRM opt-outs and Brevo blacklist status before any recipient details are sent.
+ var tab=window.open("about:blank","_blank");
+ if(tab){try{tab.opener=null;tab.document.write("<p style='font-family:Arial,sans-serif'>Checking recipient permissions...</p>");}catch(e){}}
+ try{
+  var res=await app.client.functions.invoke("crm-sales-email",{body:{action:"check_external",email_id:emailId}});
+  if(res.error){
+   var detail=res.error.message||"Could not check recipient unsubscribe status.";
+   if(res.error.context){try{var extra=await res.error.context.json();if(extra&&extra.message)detail=extra.message;}catch(e){}}
+   throw new Error(detail);
+  }
+  if(!res.data||!res.data.ok)throw new Error(res.data&&res.data.message||"Recipient status was not verified.");
+  if(tab){tab.location.replace(url.href);}else{window.location.href=url.href;}
+  notify("Review and send in your own "+(provider==="gmail"?"Gmail":"Outlook")+" account, then mark the draft sent here.");
+ }catch(err){
+  if(tab){try{tab.close();}catch(e){}}
+  notify(err.message||"Could not verify the recipient.",true);
+ }
 }
 async function markExternallySent(emailId){
  if(app.preview||!app.client||app.emailSendingId)return;
