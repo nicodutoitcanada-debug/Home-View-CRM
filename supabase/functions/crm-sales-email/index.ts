@@ -2,6 +2,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.0";
 
 const SENDER = "sales@homeviewsolutions.com";
+const MS_TENANT_ID = "1550ac4d-9ce9-40d9-b627-c4787cb0834c";
+const MS_CLIENT_ID = "01bcf18b-42b5-40e1-9218-6d629c5806f4";
 // Bundled HTML is embedded at build/deploy time. No runtime filesystem dependency.
 const SALES_FOOTER_HTML = "<!-- HOME VIEW SOLUTIONS — Sales Team signature.\n     Matches Marie's original black rounded Outlook design using her existing logo asset.\n     CRM email sending appends this signature server-side; the CRM and Brevo check unsubscribe status. -->\n<style type=\"text/css\">\n@media only screen and (max-width:520px){\n.hvs-logo{padding:27px 4px 27px 7px!important;}\n.hvs-details{padding:25px 5px 25px 9px!important;}\n.hvs-img{max-width:115px!important;}\n.hvs-title{font-size:17px!important;}\n.hvs-divider{height:130px!important;min-height:130px!important;}\n.hvs-contact,.hvs-contact a{font-size:10px!important;white-space:nowrap!important;letter-spacing:-.2px!important;}\n}\n@media only screen and (max-width:360px){\n.hvs-title{font-size:16px!important;}\n.hvs-contact,.hvs-contact a{font-size:9px!important;}\n}\n</style>\n<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" style=\"border-collapse:separate;border-spacing:0;width:100%;max-width:600px;margin:0;font-family:Arial,Helvetica,sans-serif;background:#ffffff;color:#121212;\">\n  <tr>\n    <td style=\"padding:0 0 17px 0;\">\n      <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" bgcolor=\"#191919\" style=\"border-spacing:0;border-collapse:separate;width:100%;background:#191919;border:4px solid #626262;border-radius:44px;\">\n        <tr>\n          <td class=\"hvs-logo\" width=\"40%\" valign=\"middle\" align=\"center\" style=\"width:40%;padding:34px 7px 33px 12px;text-align:center;vertical-align:middle;\">\n            <a href=\"https://www.homeviewsolutions.com/\" style=\"display:inline-block;text-decoration:none;border:0;color:#ffffff;\">\n              <img src=\"https://nicodutoitcanada-debug.github.io/footer/assets/logo.png\" alt=\"Home View Solutions emblem\" class=\"hvs-img\" width=\"142\" style=\"display:block;width:100%;max-width:142px;height:auto;margin:0 auto;border:0;outline:none;text-decoration:none;\">\n            </a>\n            \n          </td>\n          <td valign=\"middle\" width=\"3\" style=\"width:3px;vertical-align:middle;padding:0;\">\n            <div class=\"hvs-divider\" style=\"width:3px;height:155px;min-height:155px;background:#ff4b19;font-size:1px;line-height:1px;\">&nbsp;</div>\n          </td>\n          <td class=\"hvs-details\" width=\"60%\" valign=\"middle\" style=\"width:60%;padding:36px 8px 36px 22px;vertical-align:middle;text-align:left;font-family:Arial,Helvetica,sans-serif;color:#ffffff;\">\n            <div class=\"hvs-title\" style=\"font-size:20px;font-weight:700;line-height:1.12;letter-spacing:-0.45px;color:#ffffff;white-space:nowrap;\">SALES TEAM</div>\n            <div style=\"font-size:13px;font-style:italic;font-weight:700;line-height:1.3;color:#ff4b19;padding:2px 0 15px 0;\">Sales Advisor</div>\n            <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;color:#ffffff;font-family:Arial,Helvetica,sans-serif;\">\n              <tr>\n                <td valign=\"middle\" width=\"27\" style=\"width:27px;padding:0 8px 8px 0;vertical-align:middle;\">\n                  <img src=\"https://nicodutoitcanada-debug.github.io/footer/assets/phone.png\" alt=\"\" width=\"17\" height=\"17\" style=\"display:block;width:17px;height:17px;background:#ffffff;border-radius:50%;border:0;vertical-align:middle;\">\n                </td>\n                <td class=\"hvs-contact\" valign=\"middle\" style=\"padding:0 0 8px 0;font-size:12px;line-height:1.3;font-weight:600;vertical-align:middle;color:#ffffff;white-space:nowrap;\">\n                  <a href=\"tel:+18259634410\" style=\"color:#ffffff;text-decoration:none;\">(825) 963-4410</a>\n                </td>\n              </tr>\n              <tr>\n                <td valign=\"middle\" width=\"27\" style=\"width:27px;padding:0 8px 8px 0;vertical-align:middle;\">\n                  <img src=\"https://nicodutoitcanada-debug.github.io/footer/assets/web.png\" alt=\"\" width=\"17\" height=\"17\" style=\"display:block;width:17px;height:17px;background:#ffffff;border-radius:50%;border:0;vertical-align:middle;\">\n                </td>\n                <td class=\"hvs-contact\" valign=\"middle\" style=\"padding:0 0 8px 0;font-size:12px;line-height:1.3;font-weight:600;vertical-align:middle;color:#ffffff;white-space:nowrap;\">\n                  <a href=\"https://www.homeviewsolutions.com/\" style=\"color:#ffffff;text-decoration:none;\">www.homeviewsolutions.com</a>\n                </td>\n              </tr>\n              <tr>\n                <td valign=\"middle\" width=\"27\" style=\"width:27px;padding:0 8px 0 0;vertical-align:middle;\">\n                  <img src=\"https://nicodutoitcanada-debug.github.io/footer/assets/mail.png\" alt=\"\" width=\"17\" height=\"17\" style=\"display:block;width:17px;height:17px;background:#ffffff;border-radius:50%;border:0;vertical-align:middle;\">\n                </td>\n                <td class=\"hvs-contact\" valign=\"middle\" style=\"padding:0;font-size:11px;line-height:1.3;font-weight:600;vertical-align:middle;color:#ffffff;white-space:nowrap;\">\n                  <a href=\"mailto:sales@homeviewsolutions.com\" style=\"color:#ffffff;text-decoration:none;\">sales@homeviewsolutions.com</a>\n                </td>\n              </tr>\n            </table>\n          </td>\n        </tr>\n      </table>\n    </td>\n  </tr>\n  <tr>\n    <td style=\"padding:0 2px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.35;color:#111111;\">\n      <strong style=\"font-size:12px;color:#111111;\">Home View Solutions</strong>\n      <div>4787 Kinney Rd SW</div>\n      <div>Edmonton, AB T6W 4K1</div>\n      <div>Canada</div>\n      <p style=\"font-family:Arial,Helvetica,sans-serif;color:#111111;font-size:12px;line-height:1.45;margin:18px 0 0;\">\n        To unsubscribe from future marketing emails from Home View Solutions, reply to this email with \"Unsubscribe\" or\n        <a href=\"mailto:sales@homeviewsolutions.com?subject=Unsubscribe\" style=\"color:#111111;text-decoration:underline;\">request to unsubscribe by email</a>.\n      </p>\n    </td>\n  </tr>\n</table>";
 const ALLOWED_ORIGINS = new Set([
@@ -144,6 +146,78 @@ async function sendCampaign(address,message,footer,key) {
     }
   }
 }
+async function microsoftGraphToken(clientSecret) {
+  const body=new URLSearchParams({
+    client_id:MS_CLIENT_ID,
+    client_secret:clientSecret,
+    scope:"https://graph.microsoft.com/.default",
+    grant_type:"client_credentials"
+  });
+  const response=await fetch(
+    "https://login.microsoftonline.com/"+encodeURIComponent(MS_TENANT_ID)+"/oauth2/v2.0/token",
+    {
+      method:"POST",
+      headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"},
+      body:body.toString(),
+      signal:AbortSignal.timeout(12000)
+    }
+  );
+  const raw=await response.text();
+  let data={};
+  try{data=raw?JSON.parse(raw):{}}catch{}
+  if(!response.ok||!data.access_token){
+    const detail=String(data.error_description||data.error||"Microsoft authentication failed.")
+      .replace(/[\r\n]+/g," ").slice(0,190);
+    throw new Error("Microsoft 365 authentication failed: "+detail);
+  }
+  return String(data.access_token);
+}
+async function sendMicrosoft365(address,message,footer,clientSecret) {
+  const token=await microsoftGraphToken(clientSecret);
+  const correlationId=crypto.randomUUID();
+  const unsubscribe='<p style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.55;color:#5b6473;margin-top:18px;">'+
+    'To stop receiving emails from Home View Solutions, reply with <strong>Unsubscribe</strong> or '+
+    '<a href="mailto:'+SENDER+'?subject=Unsubscribe" style="color:#bd3f26;">email us to unsubscribe</a>.</p>';
+  const content='<html><head><meta charset="utf-8"></head><body>'+
+    '<div style="max-width:630px;margin:0;font-family:Arial,Helvetica,sans-serif;">'+
+    htmlBody(message.body)+'<div style="margin-top:24px;">'+footer+'</div>'+unsubscribe+
+    '</div></body></html>';
+
+  // No automatic retries here: an ambiguous network failure could mean Exchange
+  // already accepted the message, and retrying could create a duplicate.
+  const response=await fetch(
+    "https://graph.microsoft.com/v1.0/users/"+encodeURIComponent(SENDER)+"/sendMail",
+    {
+      method:"POST",
+      headers:{
+        "Authorization":"Bearer "+token,
+        "Content-Type":"application/json",
+        "Accept":"application/json",
+        "client-request-id":correlationId,
+        "return-client-request-id":"true"
+      },
+      body:JSON.stringify({
+        message:{
+          subject:String(message.subject||""),
+          body:{contentType:"HTML",content},
+          toRecipients:[{emailAddress:{address}}]
+        },
+        saveToSentItems:true
+      }),
+      signal:AbortSignal.timeout(15000)
+    }
+  );
+  if(response.status!==202){
+    const raw=await response.text();
+    let data={};
+    try{data=raw?JSON.parse(raw):{}}catch{}
+    const graphMessage=String(data?.error?.message||raw||"Microsoft 365 rejected the request.")
+      .replace(/[\r\n]+/g," ").slice(0,190);
+    throw new Error("Microsoft 365 "+response.status+": "+graphMessage);
+  }
+  const requestId=response.headers.get("request-id")||correlationId;
+  return "ms365:"+String(requestId).slice(0,80);
+}
 Deno.serve(async req => {
  const origin=req.headers.get("origin");
  if(origin&&!ALLOWED_ORIGINS.has(origin))return reply(403,{ok:false,message:"Origin not allowed."},origin);
@@ -152,8 +226,8 @@ Deno.serve(async req => {
  const jwt=req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
  if(!jwt)return reply(401,{ok:false,message:"Sign in to your CRM first."},origin);
  const projectUrl=Deno.env.get("SUPABASE_URL");
- const anon=getKey("SUPABASE_ANON_KEY"),service=getKey("SUPABASE_SERVICE_ROLE_KEY"),apiKey=Deno.env.get("BREVO_API_KEY");
- if(!projectUrl||!anon||!service||!apiKey)return reply(503,{ok:false,message:"The server-side email connection is not fully configured."},origin);
+ const anon=getKey("SUPABASE_ANON_KEY"),service=getKey("SUPABASE_SERVICE_ROLE_KEY"),apiKey=Deno.env.get("BREVO_API_KEY"),msClientSecret=Deno.env.get("MS_CLIENT_SECRET");
+ if(!projectUrl||!anon||!service||!msClientSecret)return reply(503,{ok:false,message:"The Microsoft 365 email connection is not fully configured."},origin);
  const userClient=createClient(projectUrl,anon,{global:{headers:{Authorization:"Bearer "+jwt}},auth:{persistSession:false,autoRefreshToken:false}});
  const adminClient=createClient(projectUrl,service,{auth:{persistSession:false,autoRefreshToken:false}});
  const verification=await userClient.auth.getUser(jwt);
@@ -176,6 +250,7 @@ Deno.serve(async req => {
    const campaignId=String(m.provider_message_id||"");
    if(m.status!=="sent" || !/^\\d{1,16}$/.test(campaignId))
      return reply(409,{ok:false,message:"This email has no confirmed Brevo campaign to check."},origin);
+   if(!apiKey)return reply(503,{ok:false,message:"Legacy Brevo delivery reporting is unavailable."},origin);
    try{
      const campaign=await brevo("/emailCampaigns/"+campaignId+
        "?statistics=globalStats&excludeHtmlContent=true","GET",undefined,apiKey);
@@ -237,14 +312,14 @@ Deno.serve(async req => {
  }
  try{
    const footer=SALES_FOOTER_HTML;
-   providerId=await sendCampaign(to,m,footer,apiKey);
+   providerId=await sendMicrosoft365(to,m,footer,msClientSecret);
    if(claimed){
      const updated=await adminClient.from("email_messages").update({
        status:"sent",sent_at:new Date().toISOString(),provider_message_id:providerId,error_message:null,updated_at:new Date().toISOString()
      }).eq("id",m.id).eq("workspace_id",m.workspace_id).eq("status","sending");
-     if(updated.error)throw new Error("Brevo accepted the email, but CRM could not record success. Do not resend; contact administrator.");
+     if(updated.error)throw new Error("Microsoft 365 accepted the email, but CRM could not record success. Do not resend; contact administrator.");
    }
-   return reply(200,{ok:true,mode:input.action,recipient:to,message:"Email submitted to Brevo.",campaign_id:providerId},origin);
+   return reply(200,{ok:true,mode:input.action,recipient:to,message:"Email submitted through Microsoft 365.",provider_id:providerId},origin);
  }catch(err){
    if(claimed && !providerId){
       // A claimed draft is marked failed (never returned to editable draft) to prevent accidental duplicate sends.
