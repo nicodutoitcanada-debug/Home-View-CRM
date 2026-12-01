@@ -305,7 +305,7 @@ function renderEmails(){
  var h='';
  if(app.emailFeatureError&&!app.preview)h+='<div class="banner"><div>Draft storage problem: '+encode(app.emailFeatureError)+'</div></div>';
  if(app.suppressionError&&!app.preview)h+='<div class="banner"><div><strong>Sending blocked:</strong> could not load opt-outs. '+encode(app.suppressionError)+'</div></div>';
- h+='<section class="panel"><div class="panel-head"><div><div class="panel-title">Sales emails</div><div class="panel-kicker">Approved follow-ups from sales@homeviewsolutions.com</div></div><button type="button" class="text-action" data-modal="email">+ Compose</button></div><div class="panel-body">';
+ h+='<section class="panel"><div class="panel-head"><div><div class="panel-title">Sales emails</div><div class="panel-kicker">Direct follow-ups from sales@homeviewsolutions.com via Microsoft 365</div></div><button type="button" class="text-action" data-modal="email">+ Compose</button></div><div class="panel-body">';
  h+=app.email_messages.length?app.email_messages.map(function(m){
   var by=memberName(m.created_by),draft=m.status==="draft",canEdit=draft&&(app.preview||app.user&&app.user.id===m.created_by);
   var optedOut=app.optOuts.some(function(o){return o.email===String(m.to_email||"").toLowerCase();});
@@ -318,8 +318,8 @@ function renderEmails(){
     if(canSend)buttons+='<button type="button" class="primary-btn" data-send-approved="'+encode(m.id)+'" '+(pending?'disabled':'')+'>Send email</button>';
     else buttons+='<button type="button" class="primary-btn" disabled title="'+encode(eligibility.reason)+'">Send email</button>';
   }
-  if(m.status==="sent"){
-    buttons+='<button type="button" class="secondary-btn" data-check-delivery="'+encode(m.id)+'" '+(app.deliveryCheckingId===m.id?'disabled':'')+'>Check delivery</button>';
+  if(m.status==="sent"&&/^\\d+$/.test(String(m.provider_message_id||""))){
+    buttons+='<button type="button" class="secondary-btn" data-check-delivery="'+encode(m.id)+'" '+(app.deliveryCheckingId===m.id?'disabled':'')+'>Check old Brevo delivery</button>';
   }
   buttons+='</div>';
   return '<div class="email-row"><div class="email-row-main"><div class="task-title">'+encode(m.subject)+'</div><div class="task-due">To: '+encode(m.to_email)+' · '+encode(companyName(m.company_id))+' · '+encode(by)+'</div><div class="email-preview">'+encode((m.body||"").slice(0,180))+'</div><div class="task-due">'+encode(String(m.status||"draft").toUpperCase())+' · '+encode(fmtDate(m.created_at))+'</div>'+
@@ -327,9 +327,9 @@ function renderEmails(){
  }).join(""):'<div class="empty">No email drafts yet. Click Compose to create the first one.</div>';
  h+='</div></section>';
  h+='<section class="panel" style="margin-top:18px"><div class="panel-head"><div><div class="panel-title">Unsubscribed recipients</div><div class="panel-kicker">Block future emails when someone opts out</div></div><button type="button" class="text-action" data-modal="unsubscribe">+ Record unsubscribe</button></div><div class="panel-body">';
- h+=app.optOuts.length?app.optOuts.map(function(o){return '<div class="task-due">'+encode(o.email)+' · '+encode(o.reason||"Requested unsubscribe")+'</div>';}).join(""):'<div class="hint">No opt-outs recorded here yet. Brevo’s own blocklist is checked before every send.</div>';
+ h+=app.optOuts.length?app.optOuts.map(function(o){return '<div class="task-due">'+encode(o.email)+' · '+encode(o.reason||"Requested unsubscribe")+'</div>';}).join(""):'<div class="hint">No opt-outs recorded here yet. The CRM blocks any address recorded here before Microsoft 365 sends.</div>';
  h+='</div></section>';
- h+='<p class="hint" style="margin-top:15px">Replies arrive in sales@homeviewsolutions.com, where Marie can review them. Record unsubscribe-by-reply requests here. Brevo also processes link unsubscribes. Marie’s private marie@ inbox is not shared.</p>';
+ h+='<p class="hint" style="margin-top:15px">Replies arrive in sales@homeviewsolutions.com. Record unsubscribe requests here so future CRM emails are blocked. Marie’s private marie@ inbox is not shared.</p>';
  return h;
 }
 function updateAlertBadge(){
@@ -747,8 +747,8 @@ async function sendSalesEmail(emailId){
    if(res.error.context){try{var extra=await res.error.context.json();if(extra&&extra.message)detail=extra.message;}catch(e){}}
    throw new Error(detail);
   }
-  if(!res.data||!res.data.ok)throw new Error(res.data&&res.data.message||"Brevo did not confirm the request.");
-  notify("Email submitted to Brevo.");
+  if(!res.data||!res.data.ok)throw new Error(res.data&&res.data.message||"Microsoft 365 did not confirm the request.");
+  notify("Email submitted through Microsoft 365.");
   await refresh();
  }catch(e){notify(e.message||"Email send failed.",true);await refresh().catch(function(){});}
  finally{app.emailSendingId=null;if(app.view==="emails")render();}
@@ -756,7 +756,7 @@ async function sendSalesEmail(emailId){
 async function checkSalesEmailDelivery(emailId){
  if(app.preview||!app.client||app.deliveryCheckingId)return;
  var mail=app.email_messages.find(function(m){return String(m.id)===String(emailId);});
- if(!mail||mail.status!=="sent")return notify("This email has not been submitted successfully to Brevo.",true);
+ if(!mail||mail.status!=="sent")return notify("This email has not been submitted successfully.",true);
  app.deliveryCheckingId=emailId;render();
  try{
   var res=await app.client.functions.invoke("crm-sales-email",{body:{action:"delivery_status",email_id:emailId}});
