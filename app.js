@@ -322,7 +322,7 @@ function renderEmails(){
     buttons+='<button type="button" class="secondary-btn" data-check-delivery="'+encode(m.id)+'" '+(app.deliveryCheckingId===m.id?'disabled':'')+'>Check old Brevo delivery</button>';
   }
   buttons+='</div>';
-  return '<div class="email-row"><div class="email-row-main"><div class="task-title">'+encode(m.subject)+'</div><div class="task-due">To: '+encode(m.to_email)+' · '+encode(companyName(m.company_id))+' · '+encode(by)+'</div><div class="email-preview">'+encode((m.body||"").slice(0,180))+'</div><div class="task-due">'+encode(String(m.status||"draft").toUpperCase())+' · '+encode(fmtDate(m.created_at))+'</div>'+
+  return '<div class="email-row"><div class="email-row-main"><div class="task-title">'+encode(m.subject)+'</div><div class="task-due">To: '+encode(m.to_email)+' · '+encode(companyName(m.company_id))+' · '+encode(by)+'</div><div class="email-preview">'+encode((m.body||"").slice(0,180))+'</div><div class="task-due">'+encode(String(m.status||"draft").toUpperCase())+' · '+encode(fmtDate(m.created_at))+(m.include_presentation?' · PRESENTATION INCLUDED':'')+'</div>'+
     (m.status==="failed"?'<div class="hint" style="margin-top:7px;color:#a43b2a;font-weight:700">Sending failed: '+encode(m.error_message||"The email was not confirmed as sent.")+'</div>':draft&&!canSend?'<div class="hint" style="margin-top:6px;color:#a43b2a;font-weight:600">'+encode(eligibility.reason)+'</div>':draft&&eligibility.own?'<div class="hint" style="margin-top:6px">Your own CRM email — safe for an internal check.</div>':'')+(app.deliveryChecks[m.id]?'<div class="hint" style="margin-top:8px;font-weight:700;color:#21374b">'+encode(app.deliveryChecks[m.id])+'</div>':'')+'</div>'+buttons+'</div>';
  }).join(""):'<div class="empty">No email drafts yet. Click Compose to create the first one.</div>';
  h+='</div></section>';
@@ -570,6 +570,10 @@ function openModal(kind,record,parent){
       ["b2b_exemption","Possible B2B exemption — review only"]
     ],r.legal_basis||"review_required",true)+
     area("basis_note","Short note: how the customer requested or approved the email",r.basis_note||"")+
+    '<label style="grid-column:1/-1;display:flex;align-items:flex-start;gap:10px;padding:12px 13px;border:1px solid #dbe1e8;border-radius:10px;background:#fafbfc;font-size:13px;line-height:1.45;color:#334155;cursor:pointer">'+
+      '<input type="checkbox" name="include_presentation" value="1" '+(r.include_presentation?'checked':'')+' style="width:18px;height:18px;min-width:18px;margin:1px 0 0">'+
+      '<span><strong>Include email presentation</strong><br><span class="hint">Adds a VIEW PRESENTATION button linking to homeviewsolutions.com/Presentation.</span></span>'+
+    '</label>'+
     '<div class="hint" style="grid-column:1/-1">Emails to your own signed-in CRM address can be sent without a customer-permission note. For customers who requested an email or gave express consent, choose the reason and enter a short note (e.g. Asked during phone call). Save the draft, then tap Send email.</div>';
  }else if(kind==="unsubscribe"){
   title="Record unsubscribe request";
@@ -636,7 +640,7 @@ async function saveModal(event){
    await saveRow("tasks",d,m.id);
    }else if(kind==="email"){
    d.to_email=(d.to_email||"").trim().toLowerCase();d.subject=(d.subject||"").trim();d.body=(d.body||"").trim();
-   d.basis_note=(d.basis_note||"").trim();d.company_id=d.company_id||null;
+   d.basis_note=(d.basis_note||"").trim();d.company_id=d.company_id||null;d.include_presentation=d.include_presentation==="1";
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.to_email))throw new Error("Enter a valid customer email.");
    if(!d.subject||!d.body)throw new Error("Add a subject and message.");
    if(m.id&&!app.email_messages.some(function(x){return String(x.id)===String(m.id)&&x.status==="draft";}))throw new Error("Only drafts can be edited.");
